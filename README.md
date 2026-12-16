@@ -1,51 +1,62 @@
 # PDMU Tests
 
-Приложение для создания и размещения тестов на своём компьютере. Без Telegram, ИИ, оплаты и кодов доступа.
+Create and host quizzes on your own computer. No AI, Telegram, payments, or access codes required.
 
-## Скачать приложение
+## Download the app
 
-| Система | Скачать |
+| Platform | Download |
 | --- | --- |
-| Windows 10/11, Intel/AMD x64 | [Установщик Windows](https://github.com/lazorenkoo/automatic_test_parser/releases/latest/download/PDMU-Tests-Windows-x64.exe) |
-| Mac с M1/M2/M3/M4 и новее | [Приложение для Apple Silicon](https://github.com/lazorenkoo/automatic_test_parser/releases/latest/download/PDMU-Tests-macOS-arm64.dmg) |
-| Mac с процессором Intel | [Приложение для Intel](https://github.com/lazorenkoo/automatic_test_parser/releases/latest/download/PDMU-Tests-macOS-x64.dmg) |
+| Windows 10/11, Intel/AMD x64 | [Windows installer](https://github.com/lazorenkoo/automatic_test_parser/releases/latest/download/PDMU-Tests-Windows-x64.exe) |
+| Mac with Apple Silicon (M1 or newer) | [Apple Silicon app](https://github.com/lazorenkoo/automatic_test_parser/releases/latest/download/PDMU-Tests-macOS-arm64.dmg) |
+| Mac with an Intel processor | [Intel app](https://github.com/lazorenkoo/automatic_test_parser/releases/latest/download/PDMU-Tests-macOS-x64.dmg) |
 
-Windows: откройте установщик. Mac: откройте DMG, перенесите приложение в «Программы». Node.js для готовой версии не нужен.
+**Windows:** open the installer. **Mac:** open the DMG and drag the app into Applications. The ready-made app does not require Node.js.
 
-Сборки создаются автоматически из открытого кода через GitHub Actions. Рядом с файлами доступны SHA-256. Коммерческого сертификата нет: система может запросить разрешение на первый запуск. На Mac разрешение выдаётся самим пользователем в «Системные настройки → Конфиденциальность и безопасность», если macOS предлагает «Всё равно открыть».
+Builds are generated from this repository using GitHub Actions. SHA-256 checksums are included with the downloads. The app does not have a commercial signing certificate, so your operating system may ask you to approve its first launch. On macOS, use **System Settings → Privacy & Security → Open Anyway** if that option is offered.
 
-## Установить из исходников
+## Install from source
 
-1. Установите [Node.js 24+](https://nodejs.org/en/download).
-2. [Скачайте ZIP с кодом](https://github.com/lazorenkoo/automatic_test_parser/archive/refs/heads/main.zip) и распакуйте в постоянную папку.
-3. Откройте **Install-Windows.cmd** или **Install-macOS.command**.
+1. Install [Node.js 24 or newer](https://nodejs.org/en/download).
+2. [Download the source ZIP](https://github.com/lazorenkoo/automatic_test_parser/archive/refs/heads/main.zip) and extract it into a permanent folder.
+3. Run **Install-Windows.cmd** or **Install-macOS.command**.
 
-Установка скачает зависимости, создаст ярлык **PDMU Tests Source** и запустит приложение. Готовый EXE из Releases не используется. Папку с кодом нужно сохранить.
+The setup downloads dependencies, creates a **PDMU Tests Source** shortcut, and opens the app. It does not use our prebuilt EXE. Keep the source folder: the shortcut needs it.
 
-[Подробная инструкция и команды для Git](docs/INSTALL.md)
+[Full installation instructions and Git commands](docs/INSTALL.md)
 
-## Использование
+## Use the app
 
-1. «Додати файл»: PDF, DOCX, DOC, TXT или JSON до 30 МБ.
-2. Укажите число вариантов и номер правильного ответа либо загрузите отдельный ключ.
-3. Проверьте вопросы и ответы. Цвет и звёздочки автоматически не определяют ключ: правильные ответы нужно указать или проверить вручную. PDF должен содержать текст; OCR сканов не включён.
-4. Выберите срок: день, 3/7/30 дней или без ограничения. Создайте тест и скопируйте ссылку.
-5. В списке можно открыть, переименовать, приостановить или удалить тест.
+The app interface is currently in Ukrainian. Uploaded questions and answers keep their original language.
 
-Телефон открывает ссылку через любой интернет, без регистрации и установки приложения. Один сервер и один туннель обслуживают все тесты. Панель управления защищена случайным ключом, который добавляет только окно приложения; посетители тестов не могут менять библиотеку.
+1. Add a PDF, DOCX, DOC, TXT, or JSON file, up to 30 MB.
+2. Choose the number of answer options and the correct option position, or upload a separate answer key.
+3. Review the extracted questions and answers. Highlighting and asterisks do not automatically determine the answer key. PDFs must contain selectable text; scanned-page OCR is not included.
+4. Choose an expiration period: 1, 3, 7, or 30 days, or no expiration. Create the quiz and copy its public link.
+5. Use the quiz list to open, rename, pause, or delete quizzes.
 
-**ПК должен работать и иметь интернет.** При сне, выключении и потере связи тесты недоступны. После перезапуска туннеля меняется адрес всех тестов — старые ссылки перестают работать. Актуальные ссылки всегда в приложении. Приложение одновременно проверяет Cloudflare Quick Tunnel и бесплатный localhost.run через системный SSH (обычно уже есть в Windows/macOS), выбирает первый рабочий адрес и отключает второй канал. При обрыве повторяет выбор. Регистрация и личные SSH-ключи не используются. Оба сервиса дают временные адреса без гарантии доступности и могут ограничивать скорость. Статус «Доступний в інтернеті» появляется только после проверки публичного адреса.
+Visitors can open public links on their phones using any internet connection. They do not need an account or app. A single server and connection serve all quizzes. Management access is restricted to the desktop app using a random local key; quiz visitors cannot edit your library.
 
-Настройки:
+### Hosting and temporary links
 
-- «Запускати при вході в систему»: после входа пользователя, не до входа. На Mac приложение должно оставаться в «Программах».
-- «Не переходити в сон»: блокирует автоматический сон, пока программа запущена; экран может выключаться. Не отменяет ручной сон и закрытие крышки.
+**Your computer must stay on and connected to the internet.** Quizzes become unavailable while it is asleep, shut down, or offline. Public addresses can change after reconnection; copy the current links from the app.
 
-Закрытие окна оставляет сервер в фоне. Выход — через меню значка PDMU Tests в трее/строке меню. При полном выходе запрет сна снимается.
+The app checks Cloudflare Quick Tunnel and the free localhost.run service through system SSH, selects the first working connection, and stops the other. It repeats this process after a connection failure. No account or personal SSH keys are required. Both services provide temporary addresses without availability guarantees and may limit bandwidth. The online status appears only after the public address has been checked.
 
-Тесты хранятся локально: Windows — `%APPDATA%/PDMU Tests/library.json`, macOS — `~/Library/Application Support/PDMU Tests/library.json`. Для резервной копии закройте приложение и скопируйте этот файл. Истёкшие тесты остаются в библиотеке до удаления. Старые серверные данные в `data/` не удаляются, но автоматически не импортируются.
+### Settings
 
-## Разработка
+- **Start at login:** launch the app after you sign in. On Mac, keep the installed app in Applications.
+- **Prevent sleep while running:** prevent automatic sleep while the app runs. The display can still turn off. This does not override manual sleep or closing a laptop lid.
+
+Closing the window keeps the server running in the background. To stop it, quit from the PDMU Tests tray or menu bar icon. Quitting releases sleep prevention.
+
+### Local data
+
+- Windows: `%APPDATA%/PDMU Tests/library.json`
+- macOS: `~/Library/Application Support/PDMU Tests/library.json`
+
+To back up your quizzes, quit the app and copy this file. Expired quizzes remain in the library until deleted. Older server data in `data/` is preserved but is not imported automatically.
+
+## Development
 
 Node.js 24+:
 
@@ -60,14 +71,14 @@ npm test
 npm run desktop:build
 ```
 
-Сборка скачивает официальный `cloudflared` и проверяет SHA-256 по GitHub release metadata. Он включается в установщик. `vendor/` и `release/` не коммитятся. Установщики создаются в `release/`. Windows собирается на Windows, Mac — на Mac соответствующей архитектуры.
+The build downloads the official `cloudflared` binary, verifies its SHA-256 against GitHub release metadata, and includes it in the installer. `vendor/` and `release/` are not committed. Build output is placed in `release/`. Build Windows packages on Windows and Mac packages on a Mac with the matching architecture.
 
-Для серверной отладки: `npm run server` (только loopback, без управления в обычном браузере и без автоматического туннеля). Основной сценарий — `npm start`.
+For server debugging, use `npm run server`: loopback only, without browser management access or an automatic tunnel. Use `npm start` for the desktop app.
 
-## GitHub Releases
+## Releases
 
-Workflow `.github/workflows/desktop.yml` собирает Windows x64, Mac Intel и Mac Apple Silicon. Ручной запуск создаёт скачиваемые артефакты Actions. Отправка тега `v2.0.0` запускает сборку и публикует релиз с EXE/DMG после успешных сборок и проверок всех трёх платформ. Аккаунты Cloudflare и API-ключи пользователям не нужны.
+`.github/workflows/desktop.yml` builds Windows x64, Mac Intel, and Mac Apple Silicon. Manual workflow runs produce downloadable Actions artifacts. Pushing a version tag, such as `v2.0.0`, publishes EXE/DMG files after all three platforms pass their builds and checks. End users do not need Cloudflare accounts or API keys.
 
-Бинарник cloudflared распространяется по [Apache-2.0](https://github.com/cloudflare/cloudflared/blob/master/LICENSE).
+cloudflared is distributed under [Apache-2.0](https://github.com/cloudflare/cloudflared/blob/master/LICENSE).
 
-Проверка с временным публичным тестом: `npm run smoke:internet`. Только локальная проверка: `node scripts/smoke-desktop.mjs --local`. Проверка резервного сервиса: `node scripts/smoke-desktop.mjs --fallback`.
+Optional live connection check: `npm run smoke:internet`. Local-only check: `node scripts/smoke-desktop.mjs --local`. Check the fallback service: `node scripts/smoke-desktop.mjs --fallback`.

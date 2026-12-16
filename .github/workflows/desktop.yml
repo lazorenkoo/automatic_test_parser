@@ -77,14 +77,14 @@ jobs:
           files: artifacts/*
           name: PDMU Tests ${{ github.ref_name }}
           body: |
-            ## Скачать приложение
+            ## Download the app
             - **Windows 10/11 x64:** PDMU-Tests-Windows-x64.exe
-            - **Mac M1 и новее:** PDMU-Tests-macOS-arm64.dmg
-            - **Mac Intel:** PDMU-Tests-macOS-x64.dmg
+            - **Mac with Apple Silicon (M1 or newer):** PDMU-Tests-macOS-arm64.dmg
+            - **Mac with Intel:** PDMU-Tests-macOS-x64.dmg
 
-            ## Установить из открытого кода
-            Скачайте Source code (zip), распакуйте в постоянную папку, установите Node.js 24 LTS и запустите Install-Windows.cmd или Install-macOS.command. Готовый EXE этого релиза для такого способа не нужен.
+            ## Install from source
+            Download Source code (zip), extract it into a permanent folder, install Node.js 24 or newer, and run Install-Windows.cmd or Install-macOS.command. This option does not use our prebuilt EXE.
 
-            Подробные инструкции: https://github.com/lazorenkoo/automatic_test_parser#readme
+            Full instructions: https://github.com/lazorenkoo/automatic_test_parser#readme
 
-            Приложения не подписаны коммерческим сертификатом. macOS и Windows могут запросить разрешение на первый запуск. Тесты доступны другим людям, пока компьютер включён и подключён к интернету; ссылки временные.
+            The app interface remains in Ukrainian. These downloads are not signed with a commercial certificate, so Windows or macOS may ask you to approve the first launch. Public quizzes work while your computer is on and connected to the internet; links are temporary.
