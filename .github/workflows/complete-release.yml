@@ -1,0 +1,81 @@
+name: Complete release from verified artifacts
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag to build
+        required: true
+      completed_run:
+        description: Run containing successful Windows and Intel artifacts
+        required: true
+permissions:
+  contents: read
+jobs:
+  apple-silicon:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: node scripts/install-source.mjs --skip-dependencies --no-launch
+      - run: bash -n Install-macOS.command
+      - run: npm run desktop:build -- --arm64
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          GH_TOKEN: ${{ github.token }}
+      - name: Check packaged parser and server
+        run: ELECTRON_RUN_AS_NODE=1 "release/mac-arm64/PDMU Tests.app/Contents/MacOS/PDMU Tests" scripts/smoke-desktop.mjs "release/mac-arm64/PDMU Tests.app/Contents/Resources/app.asar" "release/mac-arm64/PDMU Tests.app/Contents/Resources/vendor/cloudflared" --local
+      - run: node scripts/checksums.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PDMU-Tests-macOS-arm64
+          path: |
+            release/*.dmg
+            release/*.sha256
+          if-no-files-found: error
+  release:
+    needs: apple-silicon
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+      - name: Get verified Windows and Intel builds
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.completed_run }}
+          pattern: PDMU-Tests-*-x64
+          path: artifacts
+          merge-multiple: true
+      - name: Get Apple Silicon build
+        uses: actions/download-artifact@v4
+        with:
+          name: PDMU-Tests-macOS-arm64
+          path: artifacts
+      - name: Prepare release notes
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          workflow = Path('.github/workflows/desktop.yml').read_text()
+          body = workflow.split('          body: |\n', 1)[1]
+          Path('release-notes.md').write_text('\n'.join(line[12:] if line.startswith('            ') else line for line in body.splitlines()))
+          PY
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag }}
+          name: PDMU Tests ${{ inputs.tag }}
+          draft: false
+          files: artifacts/*
+          body_path: release-notes.md
