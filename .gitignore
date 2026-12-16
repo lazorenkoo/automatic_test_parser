@@ -3,6 +3,6 @@ node_modules/
 data/
 .tmp/
 exports/
-
-.env
-.env
+dist/
+release/
+vendor/

@@ -1,4 +1,4 @@
-import { htmlEscape, safeJsonForScript, sanitizeFolderName } from './utils.js';
+import { htmlEscape, safeJsonForScript } from './utils.js';
 
 export const quizCss = `
 :root{
@@ -676,9 +676,7 @@ const deviceWarning = bootstrapData.deviceWarning && typeof bootstrapData.device
 const titleText = bootstrapData.title || bootstrapData.slug || 'Quiz';
 const reportUrl = bootstrapData.reportUrl || '';
 const correctionUrl = bootstrapData.correctionUrl || '';
-const puterExplanationsEnabled = Boolean(bootstrapData.puterExplanationsEnabled);
-const puterExplanationModel = bootstrapData.puterExplanationModel || 'google/gemini-2.5-pro';
-const explanationsEnabled = puterExplanationsEnabled;
+const explanationsEnabled = false;
 const configuredOptionCount = Number.isInteger(Number(bootstrapData.configuredOptionCount))
   ? Math.max(0, Number(bootstrapData.configuredOptionCount))
   : 0;
@@ -1150,45 +1148,7 @@ function closeDeviceWarningModal() {
   hide(els.deviceWarningModal);
 }
 
-function ensureExplanationUi() {
-  if (els.explainBtn && els.explanationPanel && els.explanationPanelQuestion && els.explanationPanelBody) {
-    return;
-  }
-
-  const quizSection = document.getElementById('quiz');
-  const controls = quizSection?.querySelector('.controls');
-  if (!quizSection || !controls) {
-    return;
-  }
-
-  if (!els.explainBtn) {
-    const button = document.createElement('button');
-    button.id = 'explainBtn';
-    button.type = 'button';
-    button.className = 'btn secondary hidden';
-    button.textContent = t('explain');
-    controls.insertBefore(button, els.finish || controls.lastElementChild || null);
-    els.explainBtn = button;
-  }
-
-  if (!els.explanationPanel) {
-    const panel = document.createElement('div');
-    panel.id = 'explanationPanel';
-    panel.className = 'explanation-panel hidden';
-    panel.innerHTML =
-      '<h3 id="explanationPanelTitle" class="explanation-panel-title">' + t('explainTitle') + '</h3>' +
-      '<div class="modal-question-card">' +
-      '<div class="small">' + t('questionShort') + '</div>' +
-      '<div id="explanationPanelQuestion" class="modal-question-text"></div>' +
-      '</div>' +
-      '<div id="explanationPanelBody" class="modal-body"></div>';
-    quizSection.appendChild(panel);
-    els.explanationPanel = panel;
-    els.explanationPanelTitle = document.getElementById('explanationPanelTitle');
-    els.explanationPanelQuestion = document.getElementById('explanationPanelQuestion');
-    els.explanationPanelBody = document.getElementById('explanationPanelBody');
-  }
-}
+function ensureExplanationUi() {}
 
 function ensureTimerUi() {
   if (!els.timerModeSelect || !els.timerDisplay) {
@@ -1660,542 +1620,9 @@ function colorize(questionIndex, chosenRenderedIndex) {
   });
 }
 
-function renderExplanationState(questionIndex) {
-  if (els.explainBtn) {
-    els.explainBtn.classList.toggle('hidden', !explanationsEnabled);
-    const cooldownSeconds = getExplainCooldownRemainingSeconds();
-    els.explainBtn.disabled = state.chosenAt[questionIndex] === null || cooldownSeconds > 0;
-    els.explainBtn.textContent = cooldownSeconds > 0
-      ? t('explain') + ' (' + cooldownSeconds + ' c)'
-      : t('explain');
-  }
-}
-
-function getExplainCooldownRemainingSeconds() {
-  const remainingMs = Math.max(0, Number(state.explainCooldownUntil || 0) - Date.now());
-  return remainingMs > 0 ? Math.ceil(remainingMs / 1000) : 0;
-}
-
-function parseRetrySecondsFromExplainMessage(message) {
-  const match = String(message || '').match(/(\d{1,4})/);
-  if (!match) {
-    return 0;
-  }
-
-  const seconds = Number(match[1]);
-  return Number.isFinite(seconds) && seconds > 0 ? seconds : 0;
-}
-
-function clearExplainCooldown() {
-  state.explainCooldownUntil = 0;
-  if (state.explainCooldownTimerId) {
-    window.clearInterval(state.explainCooldownTimerId);
-  }
-  state.explainCooldownTimerId = null;
-}
-
-function startExplainCooldown(seconds) {
-  const safeSeconds = Math.max(0, Number(seconds) || 0);
-  if (!safeSeconds) {
-    clearExplainCooldown();
-    renderExplanationState(state.order[state.cur] ?? 0);
-    return;
-  }
-
-  state.explainCooldownUntil = Date.now() + (safeSeconds + 5) * 1000;
-  if (state.explainCooldownTimerId) {
-    window.clearInterval(state.explainCooldownTimerId);
-  }
-  state.explainCooldownTimerId = window.setInterval(() => {
-    const currentQuestionIndex = state.order[state.cur] ?? 0;
-    renderExplanationState(currentQuestionIndex);
-    if (getExplainCooldownRemainingSeconds() <= 0) {
-      clearExplainCooldown();
-      renderExplanationState(currentQuestionIndex);
-    }
-  }, 250);
-  renderExplanationState(state.order[state.cur] ?? 0);
-}
-
-function buildExplanationModalText(answerText, explanationText) {
-  const normalizedAnswer = String(answerText || '').trim();
-  const normalizedBody = normalizeExplanationBody(explanationText);
-
-  if (!normalizedAnswer && !normalizedBody) {
-    return '';
-  }
-  if (!normalizedAnswer) {
-    return normalizedBody;
-  }
-  if (!normalizedBody) {
-    return 'Правильна відповідь — ' + normalizedAnswer + '.';
-  }
-
-  return 'Правильна відповідь — ' + normalizedAnswer + ', тому що ' + lowerCaseLeadingLetter(normalizedBody);
-}
-
-function normalizeExplanationBody(value) {
-  let normalized = String(value || '').replace(/\s+/g, ' ').trim();
-  normalized = normalized.replace(/^Правильна відповідь\s*[—-]\s*[^.?!]+[.?!:]\s*/iu, '');
-  normalized = normalized.replace(/^У\s+(?:завданні|запитанні)\s+йдеться\s+про\s+(?:таке:)?\s*/iu, '');
-  normalized = normalized.replace(/^Саме\s+тому\s*/iu, '');
-  normalized = normalized.replace(/^Тому\s+що\s*/iu, '');
-  return normalized.trim();
-}
-
-function lowerCaseLeadingLetter(value) {
-  if (!value) {
-    return '';
-  }
-
-  const first = value.charAt(0);
-  const second = value.charAt(1);
-  if (/[A-ZА-ЯІЇЄҐ]/.test(first) && /[a-zа-яіїєґ]/.test(second)) {
-    return first.toLocaleLowerCase('uk-UA') + value.slice(1);
-  }
-
-  return value;
-}
-
-function openExplanationModal(kind, payload) {
-  if (!els.explanationModal || !els.explanationModalQuestion || !els.explanationModalBody) {
-    return;
-  }
-
-  const questionText = String(payload?.questionText || '').trim();
-  const answerText = String(payload?.answerText || '').trim();
-  const message = String(payload?.message || '');
-
-  els.explanationModalQuestion.textContent = questionText;
-  els.explanationModalBody.classList.remove('loading', 'error');
-  if (kind === 'loading') {
-    els.explanationModalBody.classList.add('loading');
-  }
-  if (kind === 'error') {
-    els.explanationModalBody.classList.add('error');
-  }
-  els.explanationModalBody.textContent = kind === 'ready'
-    ? buildExplanationModalText(answerText, message)
-    : message;
-  show(els.explanationModal);
-}
-
-function closeExplanationModal() {
-  hide(els.explanationModal);
-}
-
-function isPuterExplanationAvailable() {
-  return Boolean(
-    puterExplanationsEnabled &&
-    typeof window !== 'undefined' &&
-    window.puter &&
-    window.puter.ai &&
-    typeof window.puter.ai.chat === 'function'
-  );
-}
-
-function buildPuterExplanationMessages(question, questionNumber) {
-  const options = Array.isArray(question?.options) ? question.options : [];
-  const correctAnswer = String(options[Number(question?.correctIndex)] || '').trim();
-  const optionLines = options
-    .map((optionText, optionIndex) => String(optionIndex + 1) + '. ' + String(optionText || '').trim())
-    .join('\\n');
-
-  return [
-    {
-      role: 'system',
-      content: [
-        '\u0422\u0438 \u043F\u043E\u044F\u0441\u043D\u044E\u0454\u0448 \u043F\u0440\u0430\u0432\u0438\u043B\u044C\u043D\u0443 \u0432\u0456\u0434\u043F\u043E\u0432\u0456\u0434\u044C \u0434\u043E \u043C\u0435\u0434\u0438\u0447\u043D\u043E\u0433\u043E \u0442\u0435\u0441\u0442\u0443 \u0443\u043A\u0440\u0430\u0457\u043D\u0441\u044C\u043A\u043E\u044E.',
-        '\u0414\u0430\u0439 \u043F\u043E\u044F\u0441\u043D\u0435\u043D\u043D\u044F \u0441\u0430\u043C\u0435 \u0442\u043E\u043C\u0443, \u0447\u043E\u043C\u0443 \u043F\u0440\u0430\u0432\u0438\u043B\u044C\u043D\u0430 \u0432\u0456\u0434\u043F\u043E\u0432\u0456\u0434\u044C \u043F\u0440\u0430\u0432\u0438\u043B\u044C\u043D\u0430 \u0437 \u043C\u0435\u0434\u0438\u0447\u043D\u043E\u0457 \u0442\u043E\u0447\u043A\u0438 \u0437\u043E\u0440\u0443.',
-        '\u041D\u0435 \u0440\u043E\u0437\u0431\u0438\u0440\u0430\u0439 \u043D\u0435\u043F\u0440\u0430\u0432\u0438\u043B\u044C\u043D\u0456 \u0432\u0430\u0440\u0456\u0430\u043D\u0442\u0438 \u0456 \u043D\u0435 \u043F\u0438\u0448\u0438 \u0437\u0430\u0433\u0430\u043B\u044C\u043D\u0456 \u0444\u0440\u0430\u0437\u0438.',
-        '\u0412\u0438\u043A\u043E\u0440\u0438\u0441\u0442\u043E\u0432\u0443\u0439 \u043A\u043E\u043D\u043A\u0440\u0435\u0442\u043D\u0456 \u0444\u0430\u043A\u0442\u0438: \u043C\u0435\u0445\u0430\u043D\u0456\u0437\u043C, \u043F\u0430\u0442\u043E\u0444\u0456\u0437\u0456\u043E\u043B\u043E\u0433\u0456\u044E, \u0430\u043D\u0430\u0442\u043E\u043C\u0456\u044E, \u043C\u0456\u043A\u0440\u043E\u0431\u0456\u043E\u043B\u043E\u0433\u0456\u044E, \u0444\u0430\u0440\u043C\u0430\u043A\u043E\u043B\u043E\u0433\u0456\u044E \u0430\u0431\u043E \u043A\u043B\u0456\u043D\u0456\u0447\u043D\u0438\u0439 \u043C\u0430\u0440\u043A\u0435\u0440.',
-        '\u041D\u0435 \u043F\u0435\u0440\u0435\u043A\u0430\u0437\u0443\u0439 \u043F\u0438\u0442\u0430\u043D\u043D\u044F \u043C\u0430\u0439\u0436\u0435 \u0434\u043E\u0441\u043B\u0456\u0432\u043D\u043E.',
-        '\u0422\u0440\u0438\u043C\u0430\u0439 \u0444\u043E\u0440\u043C\u0430\u0442 \u0440\u0456\u0432\u043D\u043E \u0442\u0430\u043A\u0438\u043C:',
-        '\u041F\u0440\u0430\u0432\u0438\u043B\u044C\u043D\u0430 \u0432\u0456\u0434\u043F\u043E\u0432\u0456\u0434\u044C: ...',
-        '',
-        '\u0421\u0443\u0442\u044C:',
-        '2-3 \u0440\u0435\u0447\u0435\u043D\u043D\u044F \u0437 \u0447\u0456\u0442\u043A\u0438\u043C \u043C\u0435\u0434\u0438\u0447\u043D\u0438\u043C \u043F\u043E\u044F\u0441\u043D\u0435\u043D\u043D\u044F\u043C.',
-        '',
-        '\u041C\u0430\u0440\u043A\u0435\u0440:',
-        '1 \u043A\u043E\u0440\u043E\u0442\u043A\u0438\u0439 \u0440\u044F\u0434\u043E\u043A, \u044F\u043A\u0438\u0439 \u043B\u0435\u0433\u043A\u043E \u0437\u0430\u043F\u0430\u043C\u02BC\u044F\u0442\u0430\u0442\u0438.',
-      ].join('\\n'),
-    },
-    {
-      role: 'user',
-      content: [
-        '\u0422\u0435\u0441\u0442: ' + titleText,
-        '\u041F\u0438\u0442\u0430\u043D\u043D\u044F ' + String(questionNumber) + ': ' + String(question?.q || '').trim(),
-        '',
-        '\u0412\u0430\u0440\u0456\u0430\u043D\u0442\u0438:',
-        optionLines,
-        '',
-        '\u041F\u0440\u0430\u0432\u0438\u043B\u044C\u043D\u0438\u0439 \u0432\u0430\u0440\u0456\u0430\u043D\u0442: ' + correctAnswer,
-      ].join('\\n'),
-    },
-  ];
-}
-
-function extractPuterExplanationText(response) {
-  if (!response) {
-    return '';
-  }
-
-  if (typeof response === 'string') {
-    return response.trim();
-  }
-
-  if (typeof response?.text === 'string') {
-    return response.text.trim();
-  }
-
-  if (typeof response?.message?.content === 'string') {
-    return response.message.content.trim();
-  }
-
-  if (typeof response?.content === 'string') {
-    return response.content.trim();
-  }
-
-  if (typeof response?.output === 'string') {
-    return response.output.trim();
-  }
-
-  if (typeof response?.result === 'string') {
-    return response.result.trim();
-  }
-
-  if (Array.isArray(response?.message?.content)) {
-    return response.message.content
-      .map((part) => {
-        if (typeof part === 'string') {
-          return part;
-        }
-        if (typeof part?.text === 'string') {
-          return part.text;
-        }
-        return '';
-      })
-      .filter(Boolean)
-      .join('\\n')
-      .trim();
-  }
-
-  if (Array.isArray(response?.choices)) {
-    const choiceText = response.choices
-      .map((choice) => {
-        if (typeof choice?.message?.content === 'string') {
-          return choice.message.content;
-        }
-        return '';
-      })
-      .filter(Boolean)
-      .join('\\n')
-      .trim();
-    if (choiceText) {
-      return choiceText;
-    }
-  }
-
-  if (Array.isArray(response)) {
-    const arrayText = response
-      .map((item) => {
-        if (typeof item === 'string') {
-          return item;
-        }
-        if (typeof item?.text === 'string') {
-          return item.text;
-        }
-        if (typeof item?.content === 'string') {
-          return item.content;
-        }
-        return '';
-      })
-      .filter(Boolean)
-      .join('\\n')
-      .trim();
-    if (arrayText) {
-      return arrayText;
-    }
-  }
-
-  if (typeof response?.toString === 'function') {
-    const fallbackText = String(response).trim();
-    if (fallbackText && fallbackText !== '[object Object]') {
-      return fallbackText;
-    }
-  }
-
-  return '';
-}
-
-async function requestPuterExplanation(question, questionNumber) {
-  const messages = buildPuterExplanationMessages(question, questionNumber);
-  console.log('[explanations-ui] puter request start', {
-    questionNumber,
-    model: puterExplanationModel,
-  });
-  const response = await window.puter.ai.chat(messages, {
-    model: puterExplanationModel,
-  });
-  const text = extractPuterExplanationText(response);
-  console.log('[explanations-ui] puter response received', {
-    questionNumber,
-    responseType: typeof response,
-    responseKeys: response && typeof response === 'object' ? Object.keys(response).slice(0, 12) : [],
-    length: text.length,
-    preview: text.slice(0, 160),
-  });
-  return text;
-}
-
-function buildExplanationPanelText(answerText, explanationText) {
-  const normalizedAnswer = String(answerText || '').trim();
-  const normalizedBody = normalizeExplanationPanelBody(explanationText);
-
-  if (!normalizedAnswer && !normalizedBody) {
-    return '';
-  }
-  if (!normalizedAnswer) {
-    return normalizedBody;
-  }
-  if (!normalizedBody) {
-    return 'Правильна відповідь — ' + normalizedAnswer + '.';
-  }
-
-  return 'Правильна відповідь — ' + normalizedAnswer + ', тому що ' + lowerCaseLeadingLetterUk(normalizedBody);
-}
-
-function normalizeExplanationPanelBody(value) {
-  let normalized = String(value || '').replace(/\s+/g, ' ').trim();
-  normalized = normalized.replace(/^Правильна відповідь\s*[—-]\s*[^.?!]+[.?!:]\s*/iu, '');
-  normalized = normalized.replace(/^У\s+(?:завданні|запитанні)\s+йдеться\s+про\s+(?:таке:)?\s*/iu, '');
-  normalized = normalized.replace(/^Саме\s+тому\s*/iu, '');
-  normalized = normalized.replace(/^Тому\s+що\s*/iu, '');
-  normalized = normalized.replace(/^Суть:\s*/iu, '');
-  normalized = normalized.replace(/\s*Маркер:\s*/iu, ' ');
-  return normalized.trim();
-}
-
-function lowerCaseLeadingLetterUk(value) {
-  if (!value) {
-    return '';
-  }
-
-  const first = value.charAt(0);
-  const second = value.charAt(1);
-  if (/[A-ZА-ЯІЇЄҐ]/.test(first) && /[a-zа-яіїєґ]/.test(second)) {
-    return first.toLocaleLowerCase('uk-UA') + value.slice(1);
-  }
-
-  return value;
-}
-
-function showExplanationPanel(kind, payload) {
-  if (!els.explanationPanel || !els.explanationPanelQuestion || !els.explanationPanelBody) {
-    return;
-  }
-
-  const questionText = String(payload?.questionText || '').trim();
-  const answerText = String(payload?.answerText || '').trim();
-  const message = String(payload?.message || '');
-
-  els.explanationPanelQuestion.textContent = questionText;
-  els.explanationPanelBody.classList.remove('loading', 'error');
-  if (kind === 'loading') {
-    els.explanationPanelBody.classList.add('loading');
-  }
-  if (kind === 'error') {
-    els.explanationPanelBody.classList.add('error');
-  }
-  els.explanationPanelBody.textContent = kind === 'ready'
-    ? message
-    : message;
-  show(els.explanationPanel);
-  els.explanationPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-}
-
-function closeExplanationPanel() {
-  hide(els.explanationPanel);
-}
-
-function isExplanationTextAcceptable(value) {
-  const normalized = String(value || '')
-    .replace(/\\r/g, '')
-    .trim();
-
-  if (normalized.length < 24) {
-    return false;
-  }
-
-  const lower = normalized.toLocaleLowerCase('uk-UA');
-  if (
-    lower.includes('не вдалося') ||
-    lower.includes('temporarily unavailable') ||
-    lower.includes('quota') ||
-    lower.includes('rate limit')
-  ) {
-    return false;
-  }
-
-  const hasStructuredMarkers =
-    normalized.includes('\u0421\u0443\u0442\u044c:') ||
-    normalized.includes('\u041c\u0430\u0440\u043a\u0435\u0440:');
-
-  if (hasStructuredMarkers) {
-    return true;
-  }
-
-  return normalized.length >= 80;
-}
-
-async function requestExplanation() {
-  const { sourceQuestionIndex: questionIndex, optionOrder, question } = getCurrentQuestionContext();
-  const canUsePuter = isPuterExplanationAvailable();
-
-  if (!explanationsEnabled || !canUsePuter) {
-    console.warn('[explanations-ui] unavailable', {
-      explanationsEnabled,
-      canUsePuter,
-      puterExplanationsEnabled,
-      puterExplanationModel,
-    });
-    showExplanationPanel('error', {
-      questionText: question?.q || '',
-      answerText: question?.options?.[question?.correctIndex] || '',
-      message: t('explainUnavailable'),
-    });
-    return;
-  }
-
-  const chosenRenderedIndex = state.chosenAt[questionIndex];
-  if (chosenRenderedIndex === null) {
-    console.warn('[explanations-ui] no selected answer', {
-      questionIndex,
-    });
-    return;
-  }
-
-  const cooldownSeconds = getExplainCooldownRemainingSeconds();
-  if (cooldownSeconds > 0) {
-    showExplanationPanel('error', {
-      questionText: question?.q || '',
-      answerText: question?.options?.[question?.correctIndex] || '',
-      message: 'Ліміт ШІ ще оновлюється. Спробуйте знову приблизно через ' + cooldownSeconds + ' с.',
-    });
-    renderExplanationState(questionIndex);
-    return;
-  }
-
-  const cached = state.explanationsByQuestion[questionIndex];
-  if (cached?.status === 'ready' && isExplanationTextAcceptable(cached.text)) {
-    console.log('[explanations-ui] cache hit', {
-      questionIndex,
-      preview: cached.text.slice(0, 120),
-      length: cached.text.length,
-    });
-    showExplanationPanel('ready', {
-      questionText: question?.q || '',
-      answerText: question?.options?.[question?.correctIndex] || '',
-      message: cached.text,
-    });
-    return;
-  }
-  if (cached?.status === 'loading') {
-    console.log('[explanations-ui] already loading', {
-      questionIndex,
-    });
-    showExplanationPanel('loading', {
-      questionText: question?.q || '',
-      answerText: question?.options?.[question?.correctIndex] || '',
-      message: t('explainWaiting'),
-    });
-    return;
-  }
-  if (cached?.status === 'ready') {
-    console.warn('[explanations-ui] dropped cached short explanation', {
-      questionIndex,
-      preview: String(cached.text || '').slice(0, 120),
-      length: String(cached.text || '').length,
-    });
-    delete state.explanationsByQuestion[questionIndex];
-  }
-
-  const selectedSourceOptionIndex = optionOrder[chosenRenderedIndex];
-  state.explanationsByQuestion[questionIndex] = {
-    status: 'loading',
-    text: '',
-    message: '',
-  };
-  showExplanationPanel('loading', {
-    questionText: question?.q || '',
-    answerText: question?.options?.[question?.correctIndex] || '',
-    message: t('explainWaiting'),
-  });
-
-  try {
-    console.log('[explanations-ui] request start', {
-      questionIndex,
-      questionNumber: questionIndex + 1,
-      selectedOptionNumber: Number.isInteger(selectedSourceOptionIndex) ? selectedSourceOptionIndex + 1 : null,
-      provider: 'puter',
-      model: puterExplanationModel,
-    });
-
-    let explanationText = '';
-
-    try {
-      explanationText = await requestPuterExplanation(question, questionIndex + 1);
-    } catch (puterError) {
-      console.warn('[explanations-ui] puter request failed', {
-        questionIndex,
-        message: puterError?.message || String(puterError || ''),
-      });
-      throw puterError;
-    }
-
-    if (!isExplanationTextAcceptable(explanationText)) {
-      console.warn('[explanations-ui] explanation rejected by client filter', {
-        questionIndex,
-        preview: explanationText.slice(0, 120),
-        length: explanationText.length,
-      });
-      throw new Error(t('explainError'));
-    }
-
-    clearExplainCooldown();
-
-    state.explanationsByQuestion[questionIndex] = {
-      status: 'ready',
-      text: explanationText,
-      message: '',
-    };
-    showExplanationPanel('ready', {
-      questionText: question?.q || '',
-      answerText: question?.options?.[question?.correctIndex] || '',
-      message: state.explanationsByQuestion[questionIndex].text,
-    });
-  } catch (error) {
-    console.error('[explanations-ui] request failed', {
-      questionIndex,
-      message: error?.message || String(error),
-      error,
-    });
-    const retrySeconds = parseRetrySecondsFromExplainMessage(error?.message || '');
-    if (retrySeconds > 0) {
-      startExplainCooldown(retrySeconds);
-    }
-    state.explanationsByQuestion[questionIndex] = {
-      status: 'error',
-      text: '',
-      message: error?.message || t('explainError'),
-    };
-    showExplanationPanel('error', {
-      questionText: question?.q || '',
-      answerText: question?.options?.[question?.correctIndex] || '',
-      message: state.explanationsByQuestion[questionIndex].message,
-    });
-  }
-}
+function renderExplanationState() {}
+function closeExplanationPanel() {}
+function clearExplainCooldown() {}
 
 function nextQuestion() {
   if (state.cur < state.order.length - 1) {
@@ -2220,265 +1647,8 @@ function goToQuestion(rawValue) {
   renderQuestion();
 }
 
-function openCorrectionPanel() {
-  state.correctionOpen = true;
-  renderCorrectionPanel();
-}
-
-function closeCorrectionPanel() {
-  state.correctionOpen = false;
-  renderCorrectionPanel();
-}
-
-function addCorrectionOption() {
-  appendCorrectionOptionField({ value: '', sourceOptionIndex: null, isCorrectAnswer: false });
-  const lastInput = els.correctionOptions?.querySelector('.correction-option-row:last-child input.correction-input');
-  lastInput?.focus();
-}
-
-function createCorrectionOptionField({ visibleOptionIndex, value = '', sourceOptionIndex = null, isCorrectAnswer = false }) {
-  const field = document.createElement('div');
-  field.className = 'correction-field correction-option-row';
-  if (isCorrectAnswer) {
-    field.classList.add('correct-answer');
-  }
-
-  const inputWrap = document.createElement('div');
-  inputWrap.className = 'correction-field';
-
-  const label = document.createElement('label');
-  label.textContent = t('correctionOption', { number: visibleOptionIndex + 1 });
-  label.setAttribute('for', 'correctionOption' + visibleOptionIndex);
-
-  const input = document.createElement('input');
-  input.type = 'text';
-  input.id = 'correctionOption' + visibleOptionIndex;
-  input.className = 'correction-input';
-  input.value = value;
-  input.dataset.sourceOptionIndex = Number.isInteger(sourceOptionIndex) ? String(sourceOptionIndex) : '';
-  input.dataset.visibleOptionIndex = String(visibleOptionIndex);
-
-  const removeBtn = document.createElement('button');
-  removeBtn.type = 'button';
-  removeBtn.className = 'btn ghost correction-remove-btn';
-  removeBtn.textContent = t('correctionRemoveOption');
-  removeBtn.addEventListener('click', () => {
-    if (!els.correctionOptions || els.correctionOptions.children.length <= 2) {
-      return;
-    }
-    field.remove();
-    refreshCorrectionOptionFields();
-  });
-
-  inputWrap.appendChild(label);
-  inputWrap.appendChild(input);
-  field.appendChild(inputWrap);
-  field.appendChild(removeBtn);
-  return field;
-}
-
-function refreshCorrectionOptionFields() {
-  const fields = [...(els.correctionOptions?.querySelectorAll('.correction-option-row') || [])];
-  const disableRemoval = fields.length <= 2;
-
-  fields.forEach((field, visibleOptionIndex) => {
-    const label = field.querySelector('label');
-    const input = field.querySelector('input.correction-input');
-    const removeBtn = field.querySelector('.correction-remove-btn');
-
-    if (label) {
-      label.textContent = t('correctionOption', { number: visibleOptionIndex + 1 });
-      label.setAttribute('for', 'correctionOption' + visibleOptionIndex);
-    }
-
-    if (input) {
-      input.id = 'correctionOption' + visibleOptionIndex;
-      input.dataset.visibleOptionIndex = String(visibleOptionIndex);
-    }
-
-    if (removeBtn) {
-      removeBtn.textContent = t('correctionRemoveOption');
-      removeBtn.disabled = disableRemoval;
-    }
-  });
-}
-
-function appendCorrectionOptionField({ value = '', sourceOptionIndex = null, isCorrectAnswer = false } = {}) {
-  if (!els.correctionOptions) {
-    return;
-  }
-
-  const visibleOptionIndex = els.correctionOptions.children.length;
-  const field = createCorrectionOptionField({
-    visibleOptionIndex,
-    value,
-    sourceOptionIndex,
-    isCorrectAnswer,
-  });
-  els.correctionOptions.appendChild(field);
-  refreshCorrectionOptionFields();
-}
-
-function renderCorrectionPanel() {
-  if (!els.correctionPanel || !els.correctionQuestionInput || !els.correctionOptions) {
-    return;
-  }
-
-  if (!state.correctionOpen) {
-    hide(els.correctionPanel);
-    return;
-  }
-
-  const { question, optionOrder } = getCurrentQuestionContext();
-  if (!question) {
-    hide(els.correctionPanel);
-    return;
-  }
-
-  show(els.correctionPanel);
-  els.correctionQuestionInput.value = question.q || '';
-  els.correctionOptions.innerHTML = '';
-  const editableOptionCount = getEditableOptionCount(question);
-
-  for (let visibleOptionIndex = 0; visibleOptionIndex < editableOptionCount; visibleOptionIndex += 1) {
-    const sourceOptionIndex = optionOrder[visibleOptionIndex];
-    appendCorrectionOptionField({
-      value: Number.isInteger(sourceOptionIndex) ? (question.options[sourceOptionIndex] || '') : '',
-      sourceOptionIndex: Number.isInteger(sourceOptionIndex) ? sourceOptionIndex : null,
-      isCorrectAnswer: sourceOptionIndex === question.correctIndex,
-    });
-  }
-}
-
-function readCorrectionSourceOptionIndex(input) {
-  const rawValue = input?.dataset?.sourceOptionIndex;
-  if (rawValue === '' || rawValue === null || rawValue === undefined) {
-    return null;
-  }
-
-  const numericValue = Number(rawValue);
-  return Number.isInteger(numericValue) && numericValue >= 0 ? numericValue : null;
-}
-
-function buildCorrectionPayload() {
-  const { visibleIndex, sourceQuestionIndex, question } = getCurrentQuestionContext();
-  if (!question || !Array.isArray(question.options)) {
-    return null;
-  }
-
-  const editedQuestionText = String(els.correctionQuestionInput?.value || '').trim();
-  const optionInputs = [...(els.correctionOptions?.querySelectorAll('input[data-source-option-index]') || [])];
-  const editableOptionCount = optionInputs.length;
-  if (!editedQuestionText || optionInputs.length !== editableOptionCount) {
-    return null;
-  }
-
-  const editedOptionsVisibleOrder = optionInputs.map((input) => String(input.value || '').trim());
-  if (editedOptionsVisibleOrder.length < 2 || editedOptionsVisibleOrder.some((value) => !value)) {
-    return null;
-  }
-
-  const editedOptionsSourceOrder = Array(question.options.length).fill('');
-  const visibleOptionSourceOrder = optionInputs.map((input) => {
-    const sourceOptionIndex = readCorrectionSourceOptionIndex(input);
-    return Number.isInteger(sourceOptionIndex) ? sourceOptionIndex + 1 : null;
-  });
-  let hasFullSourceOrder = true;
-  optionInputs.forEach((input, visibleOptionIndex) => {
-    const sourceOptionIndex = readCorrectionSourceOptionIndex(input);
-    if (Number.isInteger(sourceOptionIndex) && sourceOptionIndex >= 0 && sourceOptionIndex < editedOptionsSourceOrder.length) {
-      editedOptionsSourceOrder[sourceOptionIndex] = editedOptionsVisibleOrder[visibleOptionIndex];
-      return;
-    }
-    hasFullSourceOrder = false;
-  });
-
-  return {
-    visibleQuestionNumber: visibleIndex + 1,
-    sourceQuestionNumber: sourceQuestionIndex + 1,
-    configuredOptionCount: editableOptionCount,
-    shuffleQuestions: Boolean(state.shuffleQuestions),
-    shuffledOptionOrder: visibleOptionSourceOrder.filter((sourceIndex) => Number.isInteger(sourceIndex)),
-    visibleOptionSourceOrder,
-    originalQuestionText: question.q,
-    editedQuestionText,
-    originalOptionsSourceOrder: [...question.options],
-    editedOptionsSourceOrder: hasFullSourceOrder && !editedOptionsSourceOrder.some((value) => !value)
-      ? editedOptionsSourceOrder
-      : null,
-    originalOptionsVisibleOrder: optionInputs.map((input, visibleOptionIndex) => {
-      const sourceOptionIndex = readCorrectionSourceOptionIndex(input);
-      return Number.isInteger(sourceOptionIndex) ? (question.options[sourceOptionIndex] || '') : '';
-    }),
-    editedOptionsVisibleOrder,
-  };
-}
-
-async function submitCorrection() {
-  if (!correctionUrl) {
-    showToast(t('correctionUnavailable'));
-    return;
-  }
-
-  const correction = buildCorrectionPayload();
-  if (!correction) {
-    showToast(t('correctionInvalid'));
-    return;
-  }
-
-  const payload = {
-    correction,
-  };
-
-  const { sourceQuestionIndex } = getCurrentQuestionContext();
-
-  if (els.correctionSubmitBtn) {
-    els.correctionSubmitBtn.disabled = true;
-  }
-
-  try {
-    const response = await fetch(correctionUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-    });
-
-    let result = null;
-    try {
-      result = await response.json();
-    } catch {
-      result = null;
-    }
-
-    if (!response.ok) {
-      throw new Error(result?.error || t('correctionError'));
-    }
-
-    if (!result?.question) {
-      throw new Error('Correction response invalid');
-    }
-
-    state.questions[sourceQuestionIndex] = result.question;
-    if (Number.isInteger(originalSourceQuestionIndex) && originalSourceQuestionIndex >= 0 && originalSourceQuestionIndex < sourceQuestions.length) {
-      sourceQuestions[originalSourceQuestionIndex] = result.question;
-    }
-    const nextOptionCount = Array.isArray(result.question.options) ? result.question.options.length : 0;
-    state.configuredOptionCount = nextOptionCount;
-    state.optsOrder[sourceQuestionIndex] = Array.from({ length: nextOptionCount }, (_, optionIndex) => optionIndex);
-
-    closeCorrectionPanel();
-    renderQuestion();
-    showToast(t('correctionSuccess'));
-  } catch (error) {
-    showToast(error?.message || t('correctionError'));
-  } finally {
-    if (els.correctionSubmitBtn) {
-      els.correctionSubmitBtn.disabled = false;
-    }
-  }
-}
+function renderCorrectionPanel() {}
+function closeCorrectionPanel() {}
 
 function confirmFinishQuiz() {
   if (!window.confirm(t('finishConfirm'))) {
@@ -2555,12 +1725,13 @@ function renderResultsList() {
   visibleItems.forEach(({ question, optionOrder, chosenRenderedIndex, correctRenderedIndex, isCorrect }) => {
     const block = document.createElement('div');
     block.className = 'result-item';
-    block.innerHTML =
-      '<div class="small">' +
-      (isCorrect ? t('correct') : t('wrong')) +
-      '</div><div style="font-weight:700;margin:6px 0 10px">' +
-      question.q +
-      '</div>';
+    const verdict = document.createElement('div');
+    verdict.className = 'small';
+    verdict.textContent = isCorrect ? t('correct') : t('wrong');
+    const heading = document.createElement('div');
+    heading.style.cssText = 'font-weight:700;margin:6px 0 10px';
+    heading.textContent = question.q;
+    block.append(verdict, heading);
 
     const group = document.createElement('div');
     group.className = 'options';
@@ -2658,46 +1829,6 @@ function showToast(message) {
   }, 3500);
 }
 
-async function reportBrokenQuiz() {
-  if (!reportUrl) {
-    showToast(t('reportUnavailable'));
-    return;
-  }
-
-  const note = window.prompt(t('reportPrompt'), '');
-  if (note === null) {
-    return;
-  }
-
-  const normalizedNote = String(note || '').trim();
-  if (!normalizedNote) {
-    showToast(t('reportRequired'));
-    return;
-  }
-
-  try {
-    const response = await fetch(reportUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        note: normalizedNote,
-        pageUrl: window.location.href,
-        currentQuestion: state.cur + 1,
-      }),
-    });
-
-    if (!response.ok) {
-      throw new Error('Report failed');
-    }
-
-    showToast(t('reportSuccess'));
-  } catch (_error) {
-    showToast(t('reportError'));
-  }
-}
-
 document.addEventListener('DOMContentLoaded', () => {
   if (els.pageTitle) {
     els.pageTitle.textContent = titleText;
@@ -2720,11 +1851,6 @@ document.addEventListener('DOMContentLoaded', () => {
   els.startMistakesBtn?.addEventListener('click', startMistakePractice);
   els.next?.addEventListener('click', nextQuestion);
   els.finish?.addEventListener('click', confirmFinishQuiz);
-  els.correctionOpenBtn?.addEventListener('click', openCorrectionPanel);
-  els.explainBtn?.addEventListener('click', requestExplanation);
-  els.correctionAddOptionBtn?.addEventListener('click', addCorrectionOption);
-  els.correctionCancelBtn?.addEventListener('click', closeCorrectionPanel);
-  els.correctionSubmitBtn?.addEventListener('click', submitCorrection);
   els.jumpBtn?.addEventListener('click', () => goToQuestion(els.jumpInput?.value));
   els.jumpInput?.addEventListener('keydown', (event) => {
     if (event.key === 'Enter') {
@@ -2736,7 +1862,6 @@ document.addEventListener('DOMContentLoaded', () => {
   els.resultsFilterWrongBtn?.addEventListener('click', () => setResultsFilter('wrong'));
   els.resultsMistakesBtn?.addEventListener('click', startMistakePractice);
   els.restartBtn?.addEventListener('click', resetQuiz);
-  els.reportBtn?.addEventListener('click', reportBrokenQuiz);
   els.deviceWarningModalClose?.addEventListener('click', closeDeviceWarningModal);
   els.deviceWarningModal?.addEventListener('click', (event) => {
     if (event.target === els.deviceWarningModal) {
@@ -2759,10 +1884,6 @@ export function renderHostedQuizHtml(quiz, options = {}) {
   const quizUrl = typeof options === 'string' ? options : options.quizUrl || null;
   const reportUrl = typeof options === 'object' && options ? options.reportUrl || '' : '';
   const correctionUrl = typeof options === 'object' && options ? options.correctionUrl || '' : '';
-  const puterExplanationsEnabled = typeof options === 'object' && options ? Boolean(options.puterExplanationsEnabled) : true;
-  const puterExplanationModel = typeof options === 'object' && options && options.puterExplanationModel
-    ? String(options.puterExplanationModel)
-    : 'google/gemini-2.5-pro';
   const title = htmlEscape(quiz.title);
   const displayUrl = htmlEscape(quizUrl || quiz.slug);
   const bootstrap = safeJsonForScript({
@@ -2770,8 +1891,6 @@ export function renderHostedQuizHtml(quiz, options = {}) {
     quizUrl: quizUrl || '',
     reportUrl,
     correctionUrl,
-    puterExplanationsEnabled,
-    puterExplanationModel,
     deviceId: typeof options === 'object' && options ? options.deviceId || '' : '',
     title: quiz.title,
     configuredOptionCount: Number.isInteger(Number(quiz.rawModelJson?.optionCount))
@@ -2804,7 +1923,6 @@ export function renderHostedQuizHtml(quiz, options = {}) {
         </div>
       </section>
     </div>
-    <button id="reportBtn" class="btn secondary report-fab" type="button">Повідомити про помилку</button>
     <div id="reportToast" class="toast hidden" role="status" aria-live="polite"></div>
 
     <section class="hero">
@@ -2845,7 +1963,6 @@ export function renderHostedQuizHtml(quiz, options = {}) {
       <p id="qText" class="question"></p>
       <div id="options" class="options"></div>
       <div class="controls">
-        <button id="correctionOpenBtn" class="btn secondary" type="button">Виправити питання</button>
         <button id="finish" class="btn ghost" type="button">Завершити тест</button>
         <button id="next" class="btn secondary" type="button">Далі</button>
       </div>
@@ -2888,116 +2005,8 @@ export function renderHostedQuizHtml(quiz, options = {}) {
   </div>
 
   <script>window.QUIZ_BOOTSTRAP = ${bootstrap};</script>
-  <script src="https://js.puter.com/v2/"></script>
   <script>${quizAppJs}</script>
 </body>
 </html>`;
 }
 
-export function buildZipBundle(quiz) {
-  const folder = sanitizeFolderName(quiz.title || quiz.slug);
-
-  const indexHtml = `<!doctype html>
-<html lang="uk">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>${htmlEscape(quiz.title)}</title>
-  <link rel="stylesheet" href="style.css" />
-</head>
-<body>
-  <div class="shell">
-    <section class="hero">
-      <span id="eyebrow" class="eyebrow">Експорт тесту ПДМУ</span>
-      <h1 id="pageTitle">${htmlEscape(quiz.title)}</h1>
-      <div class="meta">
-        <div class="meta-chip"><span id="linkLabel">Посилання</span>${htmlEscape(folder)}</div>
-        <div class="meta-chip"><span id="countLabel">Питань</span><strong id="quizLength">${quiz.questions.length}</strong></div>
-      </div>
-    </section>
-
-    <section id="start" class="card">
-      <h2 id="quizTitle" class="title">${htmlEscape(quiz.title)}</h2>
-      <p id="introText" class="lead">Ви можете перемішати порядок питань. Варіанти відповідей також буде перемішано автоматично.</p>
-      <div class="controls" style="justify-content:flex-start">
-        <label class="small" style="display:flex;align-items:center;gap:10px;font-size:14px">
-          <input type="checkbox" id="shuffle" />
-          <span id="shuffleLabel">Перемішати питання</span>
-        </label>
-      </div>
-      <div class="controls">
-        <div></div>
-        <button class="btn primary" id="startBtn" type="button">Почати</button>
-      </div>
-    </section>
-
-    <section id="quiz" class="card hidden">
-      <div class="question-meta">
-        <div class="small" id="questionCounter">Питання</div>
-        <span id="correctionDot" class="correction-dot hidden" title="Питання було виправлене користувачем"></span>
-      </div>
-      <div class="jump-nav">
-        <label for="jumpInput" id="jumpLabel">Перейти до питання</label>
-        <input id="jumpInput" class="jump-input" type="number" min="1" step="1" inputmode="numeric" />
-        <button id="jumpBtn" class="btn secondary" type="button">Перейти</button>
-      </div>
-      <p id="qText" class="question"></p>
-      <div id="options" class="options"></div>
-      <div class="controls">
-        <button id="correctionOpenBtn" class="btn secondary" type="button">Виправити питання</button>
-        <button id="finish" class="btn ghost" type="button">Завершити тест</button>
-        <button id="next" class="btn secondary" type="button">Далі</button>
-      </div>
-      <div id="correctionPanel" class="correction-panel hidden">
-        <h3 id="correctionTitle">Запропонувати виправлення</h3>
-        <p id="correctionIntro">Ви можете відредагувати поточне питання та його варіанти відповіді. Зміни буде збережено в тесті.</p>
-        <div class="correction-fields">
-          <div class="correction-field">
-            <label for="correctionQuestionInput" id="correctionQuestionLabel">Питання</label>
-            <textarea id="correctionQuestionInput" class="correction-textarea"></textarea>
-          </div>
-          <div id="correctionOptions" class="correction-fields"></div>
-          <div class="correction-option-controls">
-            <button id="correctionAddOptionBtn" class="btn secondary" type="button">Додати варіант</button>
-          </div>
-        </div>
-        <div class="correction-actions">
-          <button id="correctionCancelBtn" class="btn ghost" type="button">Скасувати</button>
-          <button id="correctionSubmitBtn" class="btn primary" type="button">Підтвердити виправлення</button>
-        </div>
-      </div>
-    </section>
-
-    <section id="results" class="card hidden">
-      <h2 id="resultsTitle" class="title">Результати</h2>
-      <div id="sum" class="summary"></div>
-      <div id="resultsFilters" class="results-toolbar">
-        <div class="segmented">
-          <button id="resultsFilterAllBtn" class="btn secondary active" type="button">Усі відповіді</button>
-          <button id="resultsFilterWrongBtn" class="btn secondary" type="button">Лише помилки</button>
-        </div>
-      </div>
-      <div id="resultsEmpty" class="results-empty hidden"></div>
-      <div id="resultsList" class="results-list"></div>
-      <div class="controls">
-        <div></div>
-        <button id="restartBtn" class="btn primary" type="button">Почати знову</button>
-      </div>
-    </section>
-  </div>
-
-  <script src="questions.js"></script>
-  <script src="app.js"></script>
-</body>
-</html>`;
-
-  return {
-    folder,
-    files: [
-      { name: `${folder}/index.html`, content: indexHtml },
-      { name: `${folder}/style.css`, content: quizCss },
-      { name: `${folder}/app.js`, content: quizAppJs },
-      { name: `${folder}/questions.js`, content: `const QUESTIONS = ${JSON.stringify(quiz.questions, null, 2)};` },
-    ],
-  };
-}

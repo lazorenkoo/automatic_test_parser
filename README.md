@@ -1,206 +1,73 @@
-# PDMU
+# PDMU Tests
 
-Service for creating and publishing medical quizzes from `.txt`, `.pdf`, `.doc`, `.docx`, and `.json` files.
+Приложение для создания и размещения тестов на своём компьютере. Без Telegram, ИИ, оплаты и кодов доступа.
 
-## What it does
+## Скачать приложение
 
-- Uploads and parses quiz files.
-- Supports two answer modes:
-  - one fixed correct option for all questions;
-  - separate answer key file.
-- Supports AI answer resolution through OpenAI.
-- Publishes hosted quizzes at `/quiz/:slug`.
-- Returns quiz JSON and ZIP export.
-- Restricts quiz creation with access codes.
-- Supports reusable and refillable codes.
-- Includes Telegram bot admin tools.
-- Stores reports, uploaded source files, device data, and AI logs.
+| Система | Скачать |
+| --- | --- |
+| Windows 10/11, Intel/AMD x64 | [Установщик Windows](https://github.com/lazorenkoo/automatic_test_parser/releases/latest/download/PDMU-Tests-Windows-x64.exe) |
+| Mac с M1/M2/M3/M4 и новее | [Приложение для Apple Silicon](https://github.com/lazorenkoo/automatic_test_parser/releases/latest/download/PDMU-Tests-macOS-arm64.dmg) |
+| Mac с процессором Intel | [Приложение для Intel](https://github.com/lazorenkoo/automatic_test_parser/releases/latest/download/PDMU-Tests-macOS-x64.dmg) |
 
-## Stack
+Windows: откройте установщик. Mac: откройте DMG, перенесите приложение в «Программы». Node.js для готовой версии не нужен.
 
-- `Node.js`
-- `Express 5`
-- SQLite via `node:sqlite`
-- `multer` for uploads
-- `pdf-parse`, `mammoth`, `word-extractor` for parsing
-- OpenAI Responses API
-- `node-telegram-bot-api`
+Сборки создаются автоматически из открытого кода через GitHub Actions. Рядом с файлами доступны SHA-256. Коммерческого сертификата нет: система может запросить разрешение на первый запуск. На Mac разрешение выдаётся самим пользователем в «Системные настройки → Конфиденциальность и безопасность», если macOS предлагает «Всё равно открыть».
 
-## Project structure
+## Установить из исходников
 
-```text
-public/     frontend
-scripts/    CLI + smoke tests
-src/        parser, db, AI, telegram bot, quiz rendering
-server.js   HTTP entry point
-data/       SQLite + stored files
-```
+1. Установите [Node.js 24+](https://nodejs.org/en/download).
+2. [Скачайте ZIP с кодом](https://github.com/lazorenkoo/automatic_test_parser/archive/refs/heads/main.zip) и распакуйте в постоянную папку.
+3. Откройте **Install-Windows.cmd** или **Install-macOS.command**.
 
-## Main flow
+Установка скачает зависимости, создаст ярлык **PDMU Tests Source** и запустит приложение. Готовый EXE из Releases не используется. Папку с кодом нужно сохранить.
 
-1. User uploads a source file.
-2. The app parses questions locally.
-3. Parsed data is stored as a draft in SQLite.
-4. Access code is checked.
-5. Draft is finalized into a published quiz.
-6. Quiz becomes available at `/quiz/:slug`.
+[Подробная инструкция и команды для Git](docs/INSTALL.md)
 
-## AI mode
+## Использование
 
-- The file is parsed locally first.
-- Questions are sent to OpenAI.
-- The app can use:
-  - primary model only;
-  - or primary model + checker model.
-- Resolved answers and suspicious questions are saved with the quiz.
+1. «Додати файл»: PDF, DOCX, DOC, TXT или JSON до 30 МБ.
+2. Укажите число вариантов и номер правильного ответа либо загрузите отдельный ключ.
+3. Проверьте вопросы и ответы. Цвет и звёздочки автоматически не определяют ключ: правильные ответы нужно указать или проверить вручную. PDF должен содержать текст; OCR сканов не включён.
+4. Выберите срок: день, 3/7/30 дней или без ограничения. Создайте тест и скопируйте ссылку.
+5. В списке можно открыть, переименовать, приостановить или удалить тест.
 
-## Telegram bot
+Телефон открывает ссылку через любой интернет, без регистрации и установки приложения. Один сервер и один туннель обслуживают все тесты. Панель управления защищена случайным ключом, который добавляет только окно приложения; посетители тестов не могут менять библиотеку.
 
-The bot runs in the same process and uses the same SQLite database.
+**ПК должен работать и иметь интернет.** При сне, выключении и потере связи тесты недоступны. После перезапуска туннеля меняется адрес всех тестов — старые ссылки перестают работать. Актуальные ссылки всегда в приложении. Приложение одновременно проверяет Cloudflare Quick Tunnel и бесплатный localhost.run через системный SSH (обычно уже есть в Windows/macOS), выбирает первый рабочий адрес и отключает второй канал. При обрыве повторяет выбор. Регистрация и личные SSH-ключи не используются. Оба сервиса дают временные адреса без гарантии доступности и могут ограничивать скорость. Статус «Доступний в інтернеті» появляется только после проверки публичного адреса.
 
-Admin side:
+Настройки:
 
-- create codes;
-- create reusable codes;
-- top up codes;
-- inspect codes;
-- manage AI settings;
-- list active AI codes and their owners;
-- ban/unban quizzes or AI devices;
-- inspect reports;
-- view accounting info.
+- «Запускати при вході в систему»: после входа пользователя, не до входа. На Mac приложение должно оставаться в «Программах».
+- «Не переходити в сон»: блокирует автоматический сон, пока программа запущена; экран может выключаться. Не отменяет ручной сон и закрытие крышки.
 
-Client side:
+Закрытие окна оставляет сервер в фоне. Выход — через меню значка PDMU Tests в трее/строке меню. При полном выходе запрет сна снимается.
 
-- `/createcode` — request a code;
-- `/mycodes` — show personal codes;
-- `/topup` — top up an existing code.
+Тесты хранятся локально: Windows — `%APPDATA%/PDMU Tests/library.json`, macOS — `~/Library/Application Support/PDMU Tests/library.json`. Для резервной копии закройте приложение и скопируйте этот файл. Истёкшие тесты остаются в библиотеке до удаления. Старые серверные данные в `data/` не удаляются, но автоматически не импортируются.
 
-## Telegram payment / code top-up flow
+## Разработка
 
-The bot supports paid code top-ups through Telegram chat flow.
+Node.js 24+:
 
-How it works:
-
-1. Client sends `/topup`.
-2. Bot asks for the target code.
-3. Bot asks how many questions to add.
-4. Price is calculated from `TELEGRAM_QUESTION_PRICE_MINOR`.
-5. A `payment_sessions` record is created in SQLite.
-6. Bot sends payment details:
-   - `TELEGRAM_PAYMENT_TOPUP_LINK` or `MONOBANK_TOPUP_LINK` for large payments;
-   - otherwise `TELEGRAM_PAYMENT_CARD_NUMBER` or `MONOBANK_TOPUP_CARD`.
-7. Client presses `I paid`.
-8. The bot tries to match the payment, including Monobank-based matching when configured.
-9. If payment is confirmed, the code balance is increased.
-
-Related payment settings:
-
-- `TELEGRAM_QUESTION_PRICE_MINOR`
-- `TELEGRAM_PAYMENT_COOLDOWN_MS`
-- `TELEGRAM_PAYMENT_SESSION_MS`
-- `TELEGRAM_PAYMENT_CARD_NUMBER`
-- `TELEGRAM_PAYMENT_CARD_LABEL`
-- `TELEGRAM_PAYMENT_TOPUP_LINK`
-- `MONOBANK_TOPUP_CARD`
-- `MONOBANK_TOPUP_LINK`
-- `MONOBANK_PERSONAL_TOKEN`
-- `MONOBANK_PERSONAL_ACCOUNT`
-
-## API
-
-Public:
-
-- `GET /`
-- `GET /health`
-- `GET /api/site-notice`
-- `POST /api/parse`
-- `POST /api/ai-quizzes/inspect`
-- `POST /api/ai-quizzes/prepare`
-- `GET /api/ai-quizzes/jobs/:jobId`
-- `POST /api/access-codes/check`
-- `POST /api/quizzes/finalize`
-- `GET /api/quizzes/:slug`
-- `GET /quiz/:slug`
-- `POST /api/quizzes/:slug/report`
-- `POST /api/reports/upload`
-- `GET /api/download/:slug`
-
-Admin:
-
-- `POST /api/admin/codes`
-- `GET /api/admin/quizzes/:id`
-- `GET /api/admin/reports`
-- `GET /api/admin/reports/:id`
-- `GET /api/admin/reports/:id/files/:kind`
-- `POST /api/admin/quizzes/:slug/ban`
-- `DELETE /api/admin/quizzes/:id`
-
-Admin routes require `X-Admin-Secret`.
-
-## Environment
-
-Minimum:
-
-```env
-PORT=3000
-BASE_URL=http://localhost:3000
-DATA_DIR=./data
-ADMIN_SECRET=replace-me
-MAX_UPLOAD_MB=20
-CODE_RESERVATION_MINUTES=15
-QUIZ_PUBLIC_TTL_DAYS=7
-TELEGRAM_BOT_ENABLED=0
-```
-
-AI:
-
-```env
-OPENAI_API_KEY=replace-me
-OPENAI_PRIMARY_MODEL=gpt-5.4
-OPENAI_CHECK_MODEL=gpt-5.4-mini
-OPENAI_CHUNK_SIZE=180
-PUTER_ANSWER_MODEL=google/gemini-2.5-flash-lite
-PUTER_PARSER_REPAIR_ENABLED=1
-PUTER_PARSER_REPAIR_MODEL=google/gemini-2.5-flash-lite
-PUTER_PARSER_REPAIR_BATCH_SIZE=20
-USE_MOCK_AI=0
-```
-
-Telegram:
-
-```env
-TELEGRAM_BOT_ENABLED=1
-TELEGRAM_BOT_TOKEN=replace-me
-TELEGRAM_ADMIN_USER_ID=123456789
-ADMIN_CONTACT_TG=@your_username
-```
-
-## Run locally
-
-```bash
-npm install
-npm run dev
-```
-
-Open `http://localhost:3000`.
-
-## Scripts
-
-```bash
-npm run dev
+```sh
+npm ci
+npm run desktop:prepare
 npm start
-npm run codes:create -- 5
-npm run smoke:test
-npm run smoke:test -- .docx
 ```
 
-## Notes
+```sh
+npm test
+npm run desktop:build
+```
 
-- SQLite is fine for a small or medium deployment.
-- Persistent storage is required for real usage.
-- `render.yaml` exists, but Railway or any host with persistent disk is a better fit.
+Сборка скачивает официальный `cloudflared` и проверяет SHA-256 по GitHub release metadata. Он включается в установщик. `vendor/` и `release/` не коммитятся. Установщики создаются в `release/`. Windows собирается на Windows, Mac — на Mac соответствующей архитектуры.
 
-## License
+Для серверной отладки: `npm run server` (только loopback, без управления в обычном браузере и без автоматического туннеля). Основной сценарий — `npm start`.
 
-`ISC`
+## GitHub Releases
+
+Workflow `.github/workflows/desktop.yml` собирает Windows x64, Mac Intel и Mac Apple Silicon. Ручной запуск создаёт скачиваемые артефакты Actions. Отправка тега `v2.0.0` запускает сборку и публикует релиз с EXE/DMG после успешных сборок и проверок всех трёх платформ. Аккаунты Cloudflare и API-ключи пользователям не нужны.
+
+Бинарник cloudflared распространяется по [Apache-2.0](https://github.com/cloudflare/cloudflared/blob/master/LICENSE).
+
+Проверка с временным публичным тестом: `npm run smoke:internet`. Только локальная проверка: `node scripts/smoke-desktop.mjs --local`. Проверка резервного сервиса: `node scripts/smoke-desktop.mjs --fallback`.

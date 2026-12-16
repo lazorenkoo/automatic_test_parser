@@ -1,0 +1,90 @@
+name: Desktop installers
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            arch: x64
+          - os: macos-15-intel
+            arch: x64
+          - os: macos-latest
+            arch: arm64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Check source installation
+        run: node scripts/install-source.mjs --skip-dependencies --no-launch
+      - name: Check macOS launcher syntax
+        if: runner.os == 'macOS'
+        run: bash -n Install-macOS.command
+      - run: npm run desktop:build -- --${{ matrix.arch }}
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          GH_TOKEN: ${{ github.token }}
+      - name: Check packaged parser and server
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            binary="release/win-unpacked/PDMU Tests.exe"
+            resources="release/win-unpacked/resources"
+          elif [[ "${{ matrix.arch }}" == "arm64" ]]; then
+            binary="release/mac-arm64/PDMU Tests.app/Contents/MacOS/PDMU Tests"
+            resources="release/mac-arm64/PDMU Tests.app/Contents/Resources"
+          else
+            binary="release/mac/PDMU Tests.app/Contents/MacOS/PDMU Tests"
+            resources="release/mac/PDMU Tests.app/Contents/Resources"
+          fi
+          ELECTRON_RUN_AS_NODE=1 "$binary" scripts/smoke-desktop.mjs "$resources/app.asar" "$resources/vendor/cloudflared" --local
+      - name: Generate checksums
+        run: node scripts/checksums.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PDMU-Tests-${{ runner.os }}-${{ matrix.arch }}
+          path: |
+            release/*.exe
+            release/*.dmg
+            release/*.sha256
+          if-no-files-found: error
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          draft: false
+          files: artifacts/*
+          name: PDMU Tests ${{ github.ref_name }}
+          body: |
+            ## Скачать приложение
+            - **Windows 10/11 x64:** PDMU-Tests-Windows-x64.exe
+            - **Mac M1 и новее:** PDMU-Tests-macOS-arm64.dmg
+            - **Mac Intel:** PDMU-Tests-macOS-x64.dmg
+
+            ## Установить из открытого кода
+            Скачайте Source code (zip), распакуйте в постоянную папку, установите Node.js 24 LTS и запустите Install-Windows.cmd или Install-macOS.command. Готовый EXE этого релиза для такого способа не нужен.
+
+            Подробные инструкции: https://github.com/lazorenkoo/automatic_test_parser#readme
+
+            Приложения не подписаны коммерческим сертификатом. macOS и Windows могут запросить разрешение на первый запуск. Тесты доступны другим людям, пока компьютер включён и подключён к интернету; ссылки временные.

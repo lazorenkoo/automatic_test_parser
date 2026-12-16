@@ -1,34 +1,94 @@
 {
-  "name": "pdmu-quiz-service",
-  "version": "1.0.0",
-  "description": "PDF to hosted medical quiz generator with one-time access codes",
-  "main": "server.js",
+  "name": "pdmu-desktop",
+  "version": "2.0.0",
+  "description": "Local quiz parser and desktop host",
+  "main": "desktop/main.cjs",
   "engines": {
     "node": ">=24"
   },
   "scripts": {
-    "dev": "node --watch server.js",
-    "start": "node server.js",
-    "test": "node --test test/*.test.js",
-    "codes:create": "node scripts/create-codes.mjs",
-    "export:quizzes": "node scripts/export-quizzes.mjs",
-    "smoke:test": "node scripts/smoke-test.mjs"
+    "start": "electron .",
+    "dev": "electron .",
+    "server": "node server.js",
+    "test": "node --test test/parser.test.js test/parser-hygiene.test.js test/desktop.test.js test/view.test.js",
+    "desktop:prepare": "node scripts/prepare-cloudflared.mjs",
+    "desktop:pack": "npm run desktop:prepare && electron-builder --dir",
+    "desktop:build": "npm run desktop:prepare && electron-builder --publish never",
+    "smoke:internet": "node scripts/smoke-desktop.mjs",
+    "install:source": "node scripts/install-source.mjs"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "module",
   "dependencies": {
-    "archiver": "^7.0.1",
-    "better-sqlite3": "^12.9.0",
-    "docx": "^9.6.1",
-    "dotenv": "^17.4.2",
     "express": "^5.2.1",
     "mammoth": "^1.12.0",
     "multer": "^2.1.1",
-    "node-telegram-bot-api": "^0.67.0",
     "pdf-parse": "^2.4.5",
-    "pdfkit": "^0.18.0",
     "word-extractor": "^1.0.4"
+  },
+  "build": {
+    "appId": "com.pdmu.quizdesktop",
+    "productName": "PDMU Tests",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "desktop/**",
+      "src/parser.js",
+      "src/utils.js",
+      "src/local-server.js",
+      "src/local-store.js",
+      "src/tunnel.js",
+      "src/player.js",
+      "public/**",
+      "package.json",
+      "src/quiz-view.js",
+      "src/connection.js"
+    ],
+    "extraResources": [
+      {
+        "from": "vendor/",
+        "to": "vendor/"
+      }
+    ],
+    "asar": true,
+    "npmRebuild": false,
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "desktop/icon.ico",
+      "signExecutable": false,
+      "artifactName": "PDMU-Tests-Windows-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "deleteAppDataOnUninstall": false
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.education",
+      "identity": "-",
+      "icon": "desktop/icon.png",
+      "artifactName": "PDMU-Tests-macOS-${arch}.${ext}",
+      "hardenedRuntime": false
+    },
+    "artifactName": "PDMU-Tests-${version}-${os}-${arch}.${ext}"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "jsdom": "^31.3.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/lazorenkoo/automatic_test_parser.git"
   }
 }

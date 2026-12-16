@@ -192,8 +192,7 @@ export async function parseQuizFromFile({
 
   if (parsed.validation?.suspiciousQuestionCount > 0) {
     notes.push(
-      `Ð›Ð¾ÐºÐ°Ð»ÑŒÐ½Ð°Ñ Ð¿Ñ€Ð¾Ð²ÐµÑ€ÐºÐ° Ð¾Ñ‚Ð¼ÐµÑ‚Ð¸Ð»Ð° Ð¿Ð¾Ð´Ð¾Ð·Ñ€Ð¸Ñ‚ÐµÐ»ÑŒÐ½Ñ‹Ñ… Ð²Ð¾Ð¿Ñ€Ð¾ÑÐ¾Ð²: ${parsed.validation.suspiciousQuestionCount}. `
-      + `Ð’Ñ‹Ð±Ñ€Ð°Ð½ ÑÐ°Ð¼Ñ‹Ð¹ ÑÑ‚Ð°Ð±Ð¸Ð»ÑŒÐ½Ñ‹Ð¹ Ð²Ð°Ñ€Ð¸Ð°Ð½Ñ‚ Ð¿Ð°Ñ€ÑÐ¸Ð½Ð³Ð° Ð¸Ð· ${parsed.validation.candidateCount || candidates.length} ÐºÐ°Ð½Ð´Ð¸Ð´Ð°Ñ‚Ð¾Ð².`,
+      `Перевірте питання: ${parsed.validation.suspiciousQuestionCount}.`,
     );
   }
 
@@ -1101,7 +1100,7 @@ function parseQuestionsFromText(linesInput, { answerIndex, limit, optionCount })
   }
 
   if (droppedBlocks > 0) {
-    notes.push(`Пропущено блоков из-за неполной структуры: ${droppedBlocks}.`);
+    notes.push(`Пропущено неповних блоків: ${droppedBlocks}.`);
   }
 
   notes.push(...buildLimitNote(questions.length, limit));
@@ -1169,7 +1168,7 @@ function parseQuestionsFromExplicitNumbers(linesInput, { answerIndex, limit, opt
 
   const notes = [];
   if (droppedBlocks > 0) {
-    notes.push(`Пропущено блоков из-за неполной структуры: ${droppedBlocks}.`);
+    notes.push(`Пропущено неповних блоків: ${droppedBlocks}.`);
   }
   notes.push(...buildLimitNote(questions.length, limit));
 
@@ -1459,7 +1458,7 @@ function parseQuestionsByForwardScan(linesInput, { answerIndex, limit, optionCou
 
   const notes = [];
   if (droppedBlocks > 0) {
-    notes.push(`Пропущено блоков из-за неполной структуры: ${droppedBlocks}.`);
+    notes.push(`Пропущено неповних блоків: ${droppedBlocks}.`);
   }
   notes.push(...buildLimitNote(questions.length, limit));
 
@@ -1681,7 +1680,7 @@ function parseQuestionsFromLineBlocks(linesInput, { answerIndex, limit, optionCo
 
   const notes = [];
   if (droppedBlocks > 0) {
-    notes.push(`Пропущено блоков из-за неполной структуры: ${droppedBlocks}.`);
+    notes.push(`Пропущено неповних блоків: ${droppedBlocks}.`);
   }
 
   notes.push(...buildLimitNote(questions.length, limit));
@@ -1777,7 +1776,7 @@ function parseQuestionsFromParagraphs(textInput, { answerIndex, limit, optionCou
   }
 
   if (droppedBlocks > 0) {
-    notes.push(`Пропущено блоков из-за неполной структуры: ${droppedBlocks}.`);
+    notes.push(`Пропущено неповних блоків: ${droppedBlocks}.`);
   }
 
   notes.push(...buildLimitNote(questions.length, limit));
@@ -1855,10 +1854,10 @@ function parseQuestionsFromExactParagraphBlocks(textInput, { answerIndex, limit,
 
   const notes = [];
   if (best.offset > 0) {
-    notes.push(`ÐŸÑ€Ð¾Ð¿ÑƒÑ‰ÐµÐ½Ð¾ ÑÐ»ÑƒÐ¶ÐµÐ±Ð½Ñ‹Ñ… Ð°Ð±Ð·Ð°Ñ†ÐµÐ² Ð² Ð½Ð°Ñ‡Ð°Ð»Ðµ: ${best.offset}.`);
+    notes.push(`Пропущено вступних абзаців: ${best.offset}.`);
   }
   if (best.suspiciousBlocks > 0) {
-    notes.push(`ÐŸÑ€Ð¾Ð¿ÑƒÑ‰ÐµÐ½Ð¾ Ð±Ð»Ð¾ÐºÐ¾Ð² Ñ Ð½ÐµÑÑÐ½Ð¾Ð¹ ÑÑ‚Ñ€ÑƒÐºÑ‚ÑƒÑ€Ð¾Ð¹: ${best.suspiciousBlocks}.`);
+    notes.push(`Блоків із неоднозначною структурою: ${best.suspiciousBlocks}.`);
   }
   notes.push(...buildLimitNote(best.questions.length, limit));
 
@@ -1949,7 +1948,7 @@ function parseQuestionsFromParagraphMarkers(textInput, { answerIndex, limit, opt
 
   const notes = [];
   if (droppedBlocks > 0) {
-    notes.push(`ÐŸÑ€Ð¾Ð¿ÑƒÑ‰ÐµÐ½Ð¾ Ð±Ð»Ð¾ÐºÐ¾Ð² Ð¸Ð·-Ð·Ð° Ð½ÐµÐ¿Ð¾Ð»Ð½Ð¾Ð¹ ÑÑ‚Ñ€ÑƒÐºÑ‚ÑƒÑ€Ñ‹: ${droppedBlocks}.`);
+    notes.push(`Пропущено неповних блоків: ${droppedBlocks}.`);
   }
   notes.push(...buildLimitNote(questions.length, limit));
 
@@ -2047,7 +2046,7 @@ function parseQuestionsFromQuestionTails(linesInput, { answerIndex, limit, optio
   }
 
   if (droppedBlocks > 0) {
-    notes.push(`Пропущено блоков из-за неполной структуры: ${droppedBlocks}.`);
+    notes.push(`Пропущено неповних блоків: ${droppedBlocks}.`);
   }
 
   notes.push(...buildLimitNote(questions.length, limit));
@@ -2150,7 +2149,7 @@ function parseQuestionsByStride(paragraphsInput, { answerIndex, limit, optionCou
 
   const notes = [];
   if (best.questions.length && best.offset > 0) {
-    notes.push(`Пропущено служебных абзацев в начале: ${best.offset}.`);
+    notes.push(`Пропущено вступних абзаців: ${best.offset}.`);
   }
 
   notes.push(...buildLimitNote(best.questions.length, limit));
@@ -2445,7 +2444,7 @@ function repairEmbeddedQuestionLeaks(questions, optionCount) {
 
   const notes = [];
   if (repairedCount > 0) {
-    notes.push(`Ð›Ð¾ÐºÐ°Ð»ÑŒÐ½Ð¾ Ð¸ÑÐ¿Ñ€Ð°Ð²Ð»ÐµÐ½Ð¾ Ð²Ð¾Ð¿Ñ€Ð¾ÑÐ¾Ð² ÑÐ¾ ÑÐºÐ»ÐµÐµÐ½Ð½Ñ‹Ð¼Ð¸ Ð²Ð°Ñ€Ð¸Ð°Ð½Ñ‚Ð°Ð¼Ð¸ Ð¾Ñ‚Ð²ÐµÑ‚Ð¾Ð²: ${repairedCount}.`);
+    notes.push(`Виправлено питань зі злитими відповідями: ${repairedCount}.`);
   }
 
   return {
@@ -5148,11 +5147,11 @@ function isLikelyTopicHeading(line) {
     return true;
   }
 
-  if (/^Ð·Ð¼Ñ–ÑÑ‚Ð¾Ð²Ð¸Ð¹ Ð¼Ð¾Ð´ÑƒÐ»ÑŒ$/i.test(line)) {
+  if (/^змістовий модуль$/i.test(line)) {
     return true;
   }
 
-  if (/^[A-ZÐ-Ð¯Ð†Ð‡Ð„Ò0-9\s.,()/-]{8,}$/u.test(line) && !/[?:]$/.test(line)) {
+  if (/^[A-ZА-ЯІЇЄҐ0-9\s.,()/-]{8,}$/u.test(line) && !/[?:]$/.test(line)) {
     return true;
   }
 

@@ -1,39 +1,3 @@
-import crypto from 'node:crypto';
-
-const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const SLUG_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
-
-export function nowMs() {
-  return Date.now();
-}
-
-export function normalizeCode(value) {
-  return String(value || '')
-    .trim()
-    .toUpperCase()
-    .replace(/\s+/g, '');
-}
-
-export function hashCode(value) {
-  return crypto.createHash('sha256').update(normalizeCode(value)).digest('hex');
-}
-
-export function hashValue(value) {
-  return crypto.createHash('sha256').update(String(value || '')).digest('hex');
-}
-
-export function generateAccessCode() {
-  return `${randomFromAlphabet(CODE_ALPHABET, 4)}-${randomFromAlphabet(CODE_ALPHABET, 4)}-${randomFromAlphabet(CODE_ALPHABET, 4)}`;
-}
-
-export function generateSlug(prefix = 'quiz') {
-  return `${prefix}-${randomFromAlphabet(SLUG_ALPHABET, 10)}`;
-}
-
-export function randomToken() {
-  return crypto.randomUUID();
-}
-
 export function htmlEscape(value) {
   return String(value)
     .replaceAll('&', '&amp;')
@@ -72,29 +36,4 @@ export function normalizeUploadedFilename(value) {
   } catch {
     return input;
   }
-}
-
-export function sanitizeFolderName(value) {
-  return String(value || 'quiz')
-    .replace(/[<>:"/\\|?*\u0000-\u001F]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 48) || 'quiz';
-}
-
-export function buildAbsoluteUrl(req, pathname) {
-  if (process.env.BASE_URL) {
-    return new URL(pathname, process.env.BASE_URL).toString();
-  }
-
-  return `${req.protocol}://${req.get('host')}${pathname}`;
-}
-
-function randomFromAlphabet(alphabet, length) {
-  const bytes = crypto.randomBytes(length);
-  let output = '';
-  for (let i = 0; i < length; i += 1) {
-    output += alphabet[bytes[i] % alphabet.length];
-  }
-  return output;
 }
