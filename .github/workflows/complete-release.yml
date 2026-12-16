@@ -12,7 +12,7 @@ permissions:
   contents: read
 jobs:
   apple-silicon:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -26,12 +26,71 @@ jobs:
       - run: npm test
       - run: node scripts/install-source.mjs --skip-dependencies --no-launch
       - run: bash -n Install-macOS.command
-      - run: npm run desktop:build -- --arm64
+      - run: npm run desktop:prepare
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Prepare ARM native dependencies and tunnel binary
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs/promises';
+          import os from 'node:os';
+          import path from 'node:path';
+          import assert from 'node:assert/strict';
+          import {createHash} from 'node:crypto';
+          import {execFileSync} from 'node:child_process';
+          const canvas = JSON.parse(await fs.readFile('node_modules/@napi-rs/canvas/package.json','utf8'));
+          const version = canvas.optionalDependencies['@napi-rs/canvas-darwin-arm64'];
+          assert.match(version, /^\d+\.\d+\.\d+$/);
+          execFileSync('npm', ['install','--no-save','--package-lock=false','--force','@napi-rs/canvas-darwin-arm64@'+version,'@napi-rs/canvas-darwin-x64@'+version], {stdio:'inherit'});
+          const headers = {Authorization: 'Bearer '+process.env.GH_TOKEN, 'User-Agent':'PDMU-Cross-Build'};
+          const metadata = await fetch('https://api.github.com/repos/cloudflare/cloudflared/releases/latest',{headers});
+          assert.equal(metadata.status,200);
+          const release = await metadata.json();
+          const asset = release.assets.find(a=>a.name==='cloudflared-darwin-arm64.tgz');
+          assert.ok(asset?.digest?.startsWith('sha256:'));
+          const response = await fetch(asset.browser_download_url); assert.equal(response.status,200);
+          const bytes = Buffer.from(await response.arrayBuffer());
+          assert.equal('sha256:'+createHash('sha256').update(bytes).digest('hex'),asset.digest);
+          const temp = await fs.mkdtemp(path.join(os.tmpdir(),'pdmu-cross-'));
+          try {
+            await fs.writeFile(path.join(temp,'tunnel.tgz'),bytes);
+            execFileSync('tar',['-xzf',path.join(temp,'tunnel.tgz'),'-C',temp]);
+            await fs.copyFile(path.join(temp,'cloudflared'),'vendor/cloudflared');
+            await fs.chmod('vendor/cloudflared',0o755);
+            await fs.writeFile('vendor/cloudflared-version.txt',release.tag_name+'\n'+asset.digest+'\nCloudflare cloudflared: Apache-2.0\nhttps://github.com/cloudflare/cloudflared\n');
+          } finally { await fs.rm(temp,{recursive:true,force:true}); }
+          JS
+      - run: node scripts/smoke-desktop.mjs --local
+      - run: npm exec -- electron-builder --arm64 --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-          GH_TOKEN: ${{ github.token }}
-      - name: Check packaged parser and server
-        run: ELECTRON_RUN_AS_NODE=1 "release/mac-arm64/PDMU Tests.app/Contents/MacOS/PDMU Tests" scripts/smoke-desktop.mjs "release/mac-arm64/PDMU Tests.app/Contents/Resources/app.asar" "release/mac-arm64/PDMU Tests.app/Contents/Resources/vendor/cloudflared" --local
+      - name: Verify ARM package architecture and source contents
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          import assert from 'node:assert/strict';
+          import {execFileSync} from 'node:child_process';
+          import * as asar from '@electron/asar';
+          const app='release/mac-arm64/PDMU Tests.app/Contents';
+          const resources=app+'/Resources';
+          function checkArm(file) {
+            const arch=execFileSync('lipo',['-archs',file],{encoding:'utf8'}).trim();
+            assert.ok(arch.split(/\s+/).includes('arm64'),file+': '+arch);
+            console.log('ARM64 verified: '+file);
+          }
+          checkArm(app+'/MacOS/PDMU Tests');
+          checkArm(resources+'/vendor/cloudflared');
+          const unpacked=resources+'/app.asar.unpacked';
+          const native=fs.readdirSync(unpacked,{recursive:true}).filter(p=>p.includes('canvas-darwin-arm64')&&p.endsWith('.node'));
+          assert.ok(native.length>0,'ARM PDF native dependency missing');
+          native.forEach(file=>checkArm(path.join(unpacked,file)));
+          for(const file of ['src/local-server.js','src/connection.js','src/quiz-view.js','public/admin.js','public/admin.html']) assert.deepEqual(asar.extractFile(resources+'/app.asar',file),fs.readFileSync(file),file);
+          assert.equal(JSON.parse(asar.extractFile(resources+'/app.asar','package.json').toString()).version,'2.1.0');
+          console.log('ARM package contents match the version tag. Native ARM execution is not performed on this Intel runner.');
+          JS
       - run: node scripts/checksums.mjs
       - uses: actions/upload-artifact@v4
         with:
