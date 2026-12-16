@@ -33,6 +33,7 @@ The app interface is currently in Ukrainian. Uploaded questions and answers keep
 3. Review the extracted questions and answers. Highlighting and asterisks do not automatically determine the answer key. PDFs must contain selectable text; scanned-page OCR is not included.
 4. Choose an expiration period: 1, 3, 7, or 30 days, or no expiration. Create the quiz and copy its public link.
 5. Use the quiz list to open, rename, pause, or delete quizzes.
+6. To combine quizzes, select two or more using their checkboxes and click the merge button. Set a name and expiration period for the new quiz. Questions follow the order of the quizzes in the list; repeated questions and correct answers are preserved. The original quizzes remain available.
 
 Visitors can open public links on their phones using any internet connection. They do not need an account or app. A single server and connection serve all quizzes. Management access is restricted to the desktop app using a random local key; quiz visitors cannot edit your library.
 

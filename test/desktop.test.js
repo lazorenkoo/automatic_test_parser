@@ -9,6 +9,32 @@ import { Tunnel } from '../src/tunnel.js';
 import { Connection } from '../src/connection.js';
 
 const questions = [{ q: 'Питання <script>alert(1)</script>', options: ['Так', 'Ні'], correctIndex: 1 }];
+test('merge keeps selected order, duplicates and correct answers without altering source quizzes', async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'pdmu-merge-'));
+  const service = await startLocalServer({ dataDir: dir, token: 'secret' });
+  t.after(async () => { await service.close(); await fs.rm(dir, { recursive: true, force: true }); });
+  const a = service.store.add({ title: 'A', questions: [...questions, { q: 'Second', options: ['X', 'Y'], correctIndex: 0 }], lifetimeHours: 24 });
+  const b = service.store.add({ title: 'B', questions: [{ ...questions[0], correctIndex: 0 }], lifetimeHours: 24 });
+  service.store.update(b.slug, { paused: true, expiresAt: Date.now() - 1 });
+  const expected = structuredClone([...a.questions, ...b.questions]);
+  const url = `http://127.0.0.1:${service.port}`;
+  const payload = { title: 'Combined', slugs: [a.slug, b.slug], lifetimeHours: 24 };
+  const merge = (body, authenticated = true) => fetch(url + '/api/quizzes/merge', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(authenticated ? { 'x-pdmu-token': 'secret' } : {}) }, body: JSON.stringify(body) });
+  assert.equal((await merge(payload, false)).status, 403);
+  assert.equal((await merge({ ...payload, slugs: [a.slug] })).status, 400);
+  assert.equal((await merge({ ...payload, slugs: [a.slug, a.slug] })).status, 400);
+  assert.equal((await merge({ ...payload, slugs: [a.slug, 'missing'] })).status, 404);
+  assert.equal((await merge({ ...payload, title: ' ' })).status, 400);
+  assert.equal(service.store.list().length, 2);
+  const response = await merge(payload); assert.equal(response.status, 201);
+  const result = await response.json(); assert.equal(result.count, 3); assert.equal(result.paused, false); assert.ok(result.expiresAt > Date.now());
+  assert.deepEqual(service.store.list().find(q => q.slug === result.slug).questions, expected);
+  assert.deepEqual(a.questions, expected.slice(0, 2)); assert.deepEqual(b.questions, expected.slice(2));
+  assert.equal(service.store.list().length, 3);
+  service.store.remove(a.slug); service.store.remove(b.slug);
+  assert.equal((await fetch(url + '/quiz/' + result.slug)).status, 200);
+});
+
 test('local library: protected management, parsing, publish, expiry, persistence and deletion', async t => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'pdmu-test-'));
   let service = await startLocalServer({ dataDir: dir, token: 'secret' });

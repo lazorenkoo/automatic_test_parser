@@ -2,7 +2,6 @@ name: Desktop installers
 on:
   workflow_dispatch:
   push:
-    branches: [main]
     tags: ['v*']
 permissions:
   contents: read
@@ -77,6 +76,8 @@ jobs:
           files: artifacts/*
           name: PDMU Tests ${{ github.ref_name }}
           body: |
+            Select multiple quizzes in the app and merge them into one. Original quizzes and correct answers are preserved.
+
             ## Download the app
             - **Windows 10/11 x64:** PDMU-Tests-Windows-x64.exe
             - **Mac with Apple Silicon (M1 or newer):** PDMU-Tests-macOS-arm64.dmg

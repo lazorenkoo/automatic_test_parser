@@ -17,6 +17,7 @@ function runNpm(args) {
 }
 
 async function install() {
+  const { version } = JSON.parse(await fs.readFile(path.join(root, 'package.json'), 'utf8'));
   if (Number(process.versions.node.split('.')[0]) < 24) throw new Error('Node.js 24 or newer is required: https://nodejs.org/en/download');
   if (!['win32', 'darwin'].includes(process.platform)) throw new Error('This installer supports Windows and macOS.');
   if (process.platform === 'win32' && process.arch !== 'x64') throw new Error('Windows x64 is required.');
@@ -44,7 +45,7 @@ async function install() {
     if ((await fs.stat(target).catch(() => null)) && (!previous || !previous.includes('<string>com.pdmu.quizdesktop.source</string>'))) throw new Error('Applications/PDMU Tests Source.app already exists and is not our source launcher.');
     await fs.mkdir(path.join(target, 'Contents', 'MacOS'), { recursive: true });
     await fs.mkdir(path.join(target, 'Contents', 'Resources'), { recursive: true });
-    await fs.writeFile(plist, `<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.pdmu.quizdesktop.source</string><key>CFBundleName</key><string>PDMU Tests Source</string><key>CFBundleExecutable</key><string>launch</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleVersion</key><string>2.0.0</string><key>CFBundleIconFile</key><string>app.icns</string><key>NSHighResolutionCapable</key><true/></dict></plist>`);
+    await fs.writeFile(plist, `<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.pdmu.quizdesktop.source</string><key>CFBundleName</key><string>PDMU Tests Source</string><key>CFBundleExecutable</key><string>launch</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleVersion</key><string>${version}</string><key>CFBundleIconFile</key><string>app.icns</string><key>NSHighResolutionCapable</key><true/></dict></plist>`);
     await fs.writeFile(path.join(target, 'Contents', 'MacOS', 'launch'), `#!/bin/bash\ncd -- ${shellQuote(root)}\nexec ${shellQuote(binary)} ${shellQuote(root)} "$@"\n`, { mode: 0o755 });
     await fs.copyFile(path.join(root, 'node_modules/electron/dist/Electron.app/Contents/Resources/electron.icns'), path.join(target, 'Contents', 'Resources', 'app.icns'));
     console.log('Application: ' + target);

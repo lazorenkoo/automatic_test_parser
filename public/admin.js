@@ -1,5 +1,11 @@
 const $ = id => document.getElementById(id);
 let state, draft, questionIndex = 0, notification;
+const selectedQuizzes = new Set();
+function renderMergeBar() {
+  $('mergeBar').classList.toggle('hidden', selectedQuizzes.size === 0);
+  $('mergeCount').textContent = `Обрано: ${selectedQuizzes.size}`;
+  $('mergeBtn').disabled = selectedQuizzes.size < 2;
+}
 async function api(url, options = {}) {
   const response = await fetch('/api' + url, options);
   if (!response.ok) { const body = await response.json().catch(() => ({})); throw new Error(body.error || 'Не вдалося виконати дію.'); }
@@ -27,6 +33,7 @@ function askTitle(current) {
 }
 function renderList() {
   const list = $('list'); list.replaceChildren();
+  renderMergeBar();
   if (!state.quizzes.length) {
     const empty = document.createElement('div'); empty.className = 'empty';
     const heading = document.createElement('h2'); heading.textContent = 'Тут будуть ваші тести';
@@ -36,10 +43,14 @@ function renderList() {
     const row = document.createElement('article'); row.className = 'quiz-row';
     const info = document.createElement('div'); info.className = 'row-info';
     const title = document.createElement('h2'); title.className = 'quiz-name'; title.textContent = quiz.title;
+    const titleRow = document.createElement('div'); titleRow.className = 'quiz-title-row';
+    const pick = document.createElement('input'); pick.type = 'checkbox'; pick.className = 'quiz-select'; pick.checked = selectedQuizzes.has(quiz.slug); pick.setAttribute('aria-label', 'Обрати тест «' + quiz.title + '»');
+    pick.onchange = () => { if (pick.checked) selectedQuizzes.add(quiz.slug); else selectedQuizzes.delete(quiz.slug); renderMergeBar(); };
+    titleRow.append(pick, title);
     const expired = quiz.expiresAt && quiz.expiresAt <= Date.now();
     const meta = document.createElement('p'); meta.className = 'quiz-meta';
     meta.textContent = `${quiz.count} питань · ${expired ? 'Термін завершився' : quiz.paused ? 'Призупинено' : 'Активний'}${quiz.expiresAt ? ' · до ' + new Date(quiz.expiresAt).toLocaleString('uk-UA') : ''}`;
-    info.append(title, meta);
+    info.append(titleRow, meta);
     const link = state.connection.url ? state.connection.url + '/quiz/' + quiz.slug : null;
     if (link && !expired && !quiz.paused) { const field = document.createElement('input'); field.className = 'link-input'; field.readOnly = true; field.value = link; field.setAttribute('aria-label', 'Посилання на тест'); field.onclick = () => field.select(); info.append(field); }
     const actions = document.createElement('div'); actions.className = 'toolbar';
@@ -71,6 +82,7 @@ async function refresh() {
   const next = await api('/state');
   const changed = !state || JSON.stringify(state.quizzes) !== JSON.stringify(next.quizzes) || state.connection.url !== next.connection.url;
   state = next;
+  for (const slug of selectedQuizzes) if (!state.quizzes.some(quiz => quiz.slug === slug)) selectedQuizzes.delete(slug);
   const labels = { online: 'Доступний в інтернеті', connecting: 'Підключення до інтернету…', offline: 'Без інтернет-посилання' };
   $('connectionText').textContent = labels[state.connection.status] || labels.offline;
   $('connection').classList.toggle('online', state.connection.status === 'online');
@@ -78,6 +90,21 @@ async function refresh() {
   $('autoLaunch').checked = state.settings.autoLaunch; $('preventSleep').checked = state.settings.preventSleep;
   if (changed) renderList();
 }
+$('mergeBtn').onclick = () => {
+  $('mergeTitle').value = 'Об’єднаний тест'; $('mergeLifetime').value = '168';
+  $('mergeError').textContent = ''; $('mergeDialog').showModal(); $('mergeTitle').focus(); $('mergeTitle').select();
+};
+$('clearSelection').onclick = () => { selectedQuizzes.clear(); renderList(); };
+$('mergeCancel').onclick = () => $('mergeDialog').close();
+$('mergeForm').onsubmit = async event => {
+  event.preventDefault(); $('mergeSubmit').disabled = true; $('mergeError').textContent = '';
+  try {
+    const slugs = state.quizzes.filter(quiz => selectedQuizzes.has(quiz.slug)).map(quiz => quiz.slug);
+    const merged = await api('/quizzes/merge', json('POST', { slugs, title: $('mergeTitle').value, lifetimeHours: Number($('mergeLifetime').value) }));
+    selectedQuizzes.clear(); $('mergeDialog').close(); await refresh(); message(`Тест створено: ${merged.count} питань`);
+  } catch (e) { $('mergeError').textContent = e.message; }
+  finally { $('mergeSubmit').disabled = false; }
+};
 function drawQuestion() {
   const q = draft.questions[questionIndex];
   $('questionNumber').textContent = `${questionIndex + 1} / ${draft.questions.length}`;

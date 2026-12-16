@@ -62,6 +62,17 @@ export async function startLocalServer({ dataDir, token, port = 0, onSettings = 
     const clean = questions.map(q => ({ q: q.q.trim(), options: q.options, correctIndex: q.correctIndex }));
     res.status(201).json(summary(store.add({ title: title.trim(), questions: clean, lifetimeHours: Number(lifetimeHours) })));
   });
+  app.post('/api/quizzes/merge', (req, res) => {
+    const { slugs, title, lifetimeHours = 168 } = req.body;
+    if (!Array.isArray(slugs) || slugs.length < 2 || slugs.length > 100 || slugs.some(slug => typeof slug !== 'string') || new Set(slugs).size !== slugs.length) return res.status(400).json({ error: 'Оберіть щонайменше два різні тести.' });
+    if (typeof title !== 'string' || !title.trim() || title.length > 200 || ![0, 24, 72, 168, 720].includes(Number(lifetimeHours))) return res.status(400).json({ error: 'Перевірте назву та термін доступу.' });
+    const sources = slugs.map(slug => store.list().find(quiz => quiz.slug === slug));
+    if (sources.some(quiz => !quiz)) return res.status(404).json({ error: 'Один із вибраних тестів уже видалено.' });
+    const count = sources.reduce((sum, quiz) => sum + quiz.questions.length, 0);
+    if (!count || count > 10000) return res.status(400).json({ error: 'Об’єднаний тест може містити від 1 до 10 000 питань.' });
+    const questions = sources.flatMap(quiz => quiz.questions.map(question => ({ ...question, options: [...question.options] })));
+    res.status(201).json(summary(store.add({ title: title.trim(), questions, lifetimeHours: Number(lifetimeHours) })));
+  });
   app.patch('/api/quizzes/:slug', (req, res) => {
     const patch = {};
     if (typeof req.body.title === 'string' && req.body.title.trim() && req.body.title.length <= 200) patch.title = req.body.title.trim();
